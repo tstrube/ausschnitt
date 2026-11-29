@@ -1,10 +1,6 @@
 extends layout
 
 block content
-    h1 Comic List
-
-    a.btn.btn-primary.mb-3(href='/add') + Add Comic
-
     if comics.length
         ul.list-group
             each comic in comics
@@ -19,8 +15,10 @@ block content
                     if withNewPages.has(comic.id)
                         a.btn.btn-sm.btn-primary(href=`/reader/${comic.id}/open/notification` data-direction=comic.reading_direction title='Open the new pages, as set under "Tapping a notification opens"') New ›
                     //- Clear and Delete are on the comic's Settings page.
-                    a.btn.btn-sm.btn-outline-secondary(href=`/comics/${comic.id}/settings` title='Reading mode, notifications, history, ignored pages, Clear and Delete for this comic') Settings
+                    a.btn.btn-sm.btn-outline-secondary(href=`/comics/${comic.id}/settings` aria-label=`Settings for ${comic.title}` title='Reading mode, notifications, history, ignored pages, Clear and Delete for this comic') ⚙
 
     else
         p No comics yet.
+
+    a.btn.btn-primary.mt-3(href='/add') + Add Comic
 
