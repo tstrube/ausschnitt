@@ -8,7 +8,6 @@ block content
                     //- data-direction: which way the loading spinner turns (js/pageLoading.js).
                     a.flex-grow-1(href=comic.selector_image ? `/reader/${comic.id}` : `/select/${comic.id}` data-direction=comic.reading_direction)
                         div #{comic.title}
-                        span.text-muted.small #{usageByComic[comic.id]} used
                     //- New pages found since this account last opened the
                     //- comic: opens them like tapping their notification
                     //- (the comic's "Tapping a notification opens").

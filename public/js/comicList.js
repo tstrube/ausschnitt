@@ -15,7 +15,7 @@ document.addEventListener('DOMContentLoaded', () => {
             url: btn.dataset.clearUrl,
             armedText: `Confirm: ${btn.dataset.clearLabel}?`,
             armedClass: 'btn-warning',
-            restClass: btn.classList.contains('btn-outline-danger') ? 'btn-outline-danger' : 'btn-outline-warning',
+            restClass: 'btn-outline-warning',
             onFail: 'Failed to clear downloaded pages.'
         });
     });

@@ -129,10 +129,13 @@ block content
         //- on their own.
         .settings-group-title Storage
         .list-group.mb-3
+            .list-group-item.settings-row
+                span.settings-label Used by this comic
+                span.settings-value.text-muted= usage
             if !showAccountSwitch
                 .list-group-item.settings-row
                     span.settings-label Downloaded pages
-                        span.settings-hint Removes the cached images (#{usage})
+                        span.settings-hint Removes the cached images
                     button.btn.btn-sm.btn-outline-warning.js-clear-btn(type='button' data-clear-url=`/clear/${comic.id}` data-clear-label='clear') Clear
             .list-group-item.settings-row
                 span.settings-label Remove comic

@@ -15,12 +15,7 @@ export const router = Router();
 
 router.get('/', (req: Request, res: Response) => {
     const comics = db.getComicsForUser(req.user!.id);
-    const usageByComic: Record<number, string> = {};
-    for (const comic of comics) {
-        usageByComic[comic.id] = formatBytes(db.getComicDiskUsageBytes(comic.id));
-    }
-
-    res.render('index', { comics, usageByComic, withNewPages: db.getComicIdsWithNewPages(req.user!.id) });
+    res.render('index', { comics, withNewPages: db.getComicIdsWithNewPages(req.user!.id) });
 });
 
 // Global (not per-comic) preferences. The navbar's ⚙ links here; the
