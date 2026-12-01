@@ -35,29 +35,23 @@ self.addEventListener('push', event => {
     } catch {
         // Not ours/malformed - still must show something, browsers require it.
     }
+    // No tag: a notification replacing an earlier one with the same tag is
+    // shown silently on iOS (no banner, no sound) - every one is its own.
     const options = {
         body: data.body || '',
         icon: '/icons/icon-192.png',
         badge: '/icons/badge-96.png',
-        data: { ...data, shownAt: Date.now() },
-        tag: data.tag
+        data
     };
     event.waitUntil((async () => {
-        // A notification with the same tag (this comic's last one, never
-        // tapped) would be replaced silently - iOS ignores `renotify` - so
-        // the new one goes out as a fresh alert instead. Except for the same
-        // news arriving again within REPEAT_MS (one device subscribed
-        // twice): that replaces it quietly.
-        if (data.tag) {
-            const existing = await self.registration.getNotifications({ tag: data.tag });
-            const repeat = existing.some(n => n.data && Date.now() - n.data.shownAt < REPEAT_MS);
-            if (!repeat) existing.forEach(n => n.close());
+        // The app icon's count: comics with new pages not opened yet (the
+        // pages keep it current too - js/pwa.js). Home Screen apps only.
+        if (data.badge && self.navigator.setAppBadge) {
+            await self.navigator.setAppBadge(data.badge).catch(() => {});
         }
         await self.registration.showNotification(data.title || 'Ausschnitt', options);
     })());
 });
-
-const REPEAT_MS = 60 * 1000;
 
 self.addEventListener('notificationclick', event => {
     event.notification.close();

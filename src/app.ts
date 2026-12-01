@@ -70,6 +70,12 @@ app.use(session({
 
 app.use(requireSetup);
 app.use(resolveUser);
+// The app icon's badge on every page (layout.pug, js/pwa.js): comics with
+// new pages this account hasn't opened yet.
+app.use((req: Request, res: Response, next: NextFunction) => {
+    if (req.user) res.locals.newPagesCount = db.getComicIdsWithNewPages(req.user.id).size;
+    next();
+});
 
 app.use('/', authRoutes.router);
 app.use('/admin', adminRoutes.router);

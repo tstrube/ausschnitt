@@ -56,10 +56,15 @@ export function getVapidPublicKey(): string {
 export interface PushPayload {
     title: string;
     body: string;
+    /** Comics with new pages not opened yet - the app icon's badge count (public/sw.js). */
+    badge?: number;
     /** Set for new-page notifications - tapping opens this comic (see public/sw.js). */
     comicId?: number;
     /** The comic's reading direction - which way the spinner turns while it opens. */
     direction?: string;
+    /** Web Push topic only: a still-undelivered earlier notice with the same
+     * one is replaced at the push service. Not a notification tag - see
+     * public/sw.js. */
     tag?: string;
 }
 
@@ -193,12 +198,13 @@ async function runCheck(check: db.ScheduledCheck, now: number): Promise<boolean>
 async function notifyNewComics(userId: number, comics: Comic[]): Promise<void> {
     const user = db.getUserById(userId);
     if (!user) return;
+    const badge = db.getComicIdsWithNewPages(userId).size;
     if (comics.length > 1 && user.notify_combine) {
-        logSent(userId, 'new pages', await sendToUser(userId, { title: 'Ausschnitt', body: describeNewComics(comics.map(c => c.title)), tag: 'new-pages' }));
+        logSent(userId, 'new pages', await sendToUser(userId, { title: 'Ausschnitt', body: describeNewComics(comics.map(c => c.title)), tag: 'new-pages', badge }));
         return;
     }
     for (const comic of comics) {
-        logSent(userId, `"${comic.title}"`, await sendToUser(userId, { title: comic.title, body: 'New page available', comicId: comic.id, direction: comic.reading_direction, tag: `comic-${comic.id}` }));
+        logSent(userId, `"${comic.title}"`, await sendToUser(userId, { title: comic.title, body: 'New page available', comicId: comic.id, direction: comic.reading_direction, tag: `comic-${comic.id}`, badge }));
     }
 }
 
