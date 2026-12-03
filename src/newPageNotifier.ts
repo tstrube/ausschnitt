@@ -62,10 +62,6 @@ export interface PushPayload {
     comicId?: number;
     /** The comic's reading direction - which way the spinner turns while it opens. */
     direction?: string;
-    /** Web Push topic only: a still-undelivered earlier notice with the same
-     * one is replaced at the push service. Not a notification tag - see
-     * public/sw.js. */
-    tag?: string;
 }
 
 // Sends to every device this user enabled notifications on, and to their
@@ -81,12 +77,10 @@ async function sendToUser(userId: number, payload: PushPayload): Promise<{ sent:
             await webpush.sendNotification(
                 { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
                 JSON.stringify(payload),
-                {
-                    vapidDetails: { subject: sub.origin, publicKey, privateKey },
-                    TTL: 24 * 60 * 60,
-                    // Replaces a still-undelivered earlier notice for the same comic.
-                    topic: payload.tag
-                }
+                // No Web Push topic: Apple rejects some (BadWebPushTopic - a
+                // topic must be valid base64url, "new-pages" isn't), and
+                // every notification stands on its own anyway (public/sw.js).
+                { vapidDetails: { subject: sub.origin, publicKey, privateKey }, TTL: 24 * 60 * 60 }
             );
             sent++;
         } catch (err) {
@@ -200,11 +194,11 @@ async function notifyNewComics(userId: number, comics: Comic[]): Promise<void> {
     if (!user) return;
     const badge = db.getComicIdsWithNewPages(userId).size;
     if (comics.length > 1 && user.notify_combine) {
-        logSent(userId, 'new pages', await sendToUser(userId, { title: 'Ausschnitt', body: describeNewComics(comics.map(c => c.title)), tag: 'new-pages', badge }));
+        logSent(userId, 'new pages', await sendToUser(userId, { title: 'Ausschnitt', body: describeNewComics(comics.map(c => c.title)), badge }));
         return;
     }
     for (const comic of comics) {
-        logSent(userId, `"${comic.title}"`, await sendToUser(userId, { title: comic.title, body: 'New page available', comicId: comic.id, direction: comic.reading_direction, tag: `comic-${comic.id}`, badge }));
+        logSent(userId, `"${comic.title}"`, await sendToUser(userId, { title: comic.title, body: 'New page available', comicId: comic.id, direction: comic.reading_direction, badge }));
     }
 }
 
