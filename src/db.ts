@@ -1079,8 +1079,8 @@ export function setComicLatestCheck(comicId: number, signature: string | null, c
 }
 
 // Where this account's new pages of a comic start (see new_after_signature):
-// set with the first notification since it last opened the comic, kept
-// through later ones, cleared when it opens the comic.
+// set with the first notification since it last saw a new page, kept
+// through later ones, cleared once one is on screen (clearNewPagesIfSeen).
 export function markNewPagesAfter(userId: number, comicId: number, signature: string): void {
     db.prepare(`
         UPDATE comic_subscriptions SET new_after_signature = COALESCE(new_after_signature, ?)
@@ -1107,6 +1107,21 @@ export function clearNewPagesAfter(userId: number, comicId: number): void {
     db.prepare(`
         UPDATE comic_subscriptions SET new_after_signature = NULL WHERE user_id = ? AND comic_id = ?
     `).run(userId, comicId);
+}
+
+// The reader showed `pageId`: once that's one of the new pages - after the
+// page they start after - they're seen and the "New" marker goes. Just
+// opening the comic isn't enough: the app reloading its last page at the
+// resume point mustn't swallow the news. Where the marker's page isn't
+// stored (a homepage signature), the newest stored page counts.
+export function clearNewPagesIfSeen(userId: number, comicId: number, pageId: number): void {
+    const after = getNewPagesAfter(userId, comicId);
+    if (!after) return;
+    const page = getPage(pageId);
+    if (!page) return;
+    const mark = after.startsWith('home:') ? null : getPageByUrl(comicId, after);
+    const newest = db.prepare(`SELECT MAX(page_order) AS max FROM pages WHERE comic_id = ?`).get(comicId) as { max: number };
+    if (mark ? page.page_order > mark.page_order : page.page_order >= newest.max) clearNewPagesAfter(userId, comicId);
 }
 
 // A scheduled check ran for this account and comic; `signature` is the

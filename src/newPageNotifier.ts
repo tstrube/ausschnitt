@@ -128,7 +128,8 @@ function openParams(comicId: number, direction: string | undefined): URLSearchPa
 }
 
 export function sendTestNotification(userId: number): Promise<{ sent: number; failed: number }> {
-    return sendToUser(userId, { title: 'Ausschnitt', body: 'Notifications are working.' });
+    // With the current count, so the test shows the app icon's badge too.
+    return sendToUser(userId, { title: 'Ausschnitt', body: 'Notifications are working.', badge: db.getComicIdsWithNewPages(userId).size });
 }
 
 async function latestSignature(comic: Comic): Promise<{ signature: string; latestUrl: string } | null> {

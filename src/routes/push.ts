@@ -33,6 +33,14 @@ router.post('/unsubscribe', (req: Request, res: Response) => {
     res.json({ ok: true });
 });
 
+// A device's service worker reporting a push it showed (public/sw.js): the
+// only record of what happened on the phone itself.
+router.post('/received', (req: Request, res: Response) => {
+    const clean = (value: unknown, max: number) => String(value ?? '').replace(/[^\x20-\x7e]/g, '?').slice(0, max);
+    console.log(`Push arrived on a device of user ${req.user!.id} (${clean(req.get('user-agent'), 120)}): shown ${clean(req.body?.shown, 60)}, badge ${clean(req.body?.badge, 60)}`);
+    res.json({ ok: true });
+});
+
 router.post('/test', async (req: Request, res: Response) => {
     res.json(await sendTestNotification(req.user!.id));
 });

@@ -44,12 +44,25 @@ self.addEventListener('push', event => {
         data
     };
     event.waitUntil((async () => {
-        // The app icon's count: comics with new pages not opened yet (the
-        // pages keep it current too - js/pwa.js). Home Screen apps only.
-        if (data.badge && self.navigator.setAppBadge) {
-            await self.navigator.setAppBadge(data.badge).catch(() => {});
+        // The app icon's count: comics with new pages not seen yet (the
+        // pages keep it current too - js/pwa.js). Installed apps only, and
+        // not every platform lets a service worker set it.
+        let badge = 'none sent';
+        if (typeof data.badge === 'number') {
+            badge = !self.navigator.setAppBadge ? 'not supported here'
+                : await (data.badge > 0 ? self.navigator.setAppBadge(data.badge) : self.navigator.clearAppBadge())
+                    .then(() => `set to ${data.badge}`, err => `failed (${err && err.name})`);
         }
-        await self.registration.showNotification(data.title || 'Ausschnitt', options);
+        const shown = await self.registration.showNotification(data.title || 'Ausschnitt', options)
+            .then(() => 'yes', err => `failed (${err && err.name})`);
+        // Tells the server it arrived, and how showing it and the badge went
+        // - there's no other way to see that from a phone (logged,
+        // routes/push.ts).
+        await fetch('/push/received', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ shown, badge })
+        }).catch(() => {});
     })());
 });
 

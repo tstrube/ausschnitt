@@ -15,11 +15,19 @@ export const router = Router();
 
 router.get('/', (req: Request, res: Response) => {
     const comics = db.getComicsForUser(req.user!.id);
-    res.render('index', { comics, withNewPages: db.getComicIdsWithNewPages(req.user!.id) });
+    const withNewPages = db.getComicIdsWithNewPages(req.user!.id);
+    res.render('index', { comics, withNewPages, newComicIds: [...withNewPages].sort((a, b) => a - b).join(',') });
 });
 
 // Global (not per-comic) preferences. The navbar's ⚙ links here; the
 // reader's ⚙ goes to that comic's own settings.
+// What's new right now - for the app coming back to the foreground, where a
+// resumed page isn't reloaded (js/pwa.js): the icon's count, and whether
+// the comic list it shows is out of date.
+router.get('/new-pages', (req: Request, res: Response) => {
+    res.json({ comicIds: [...db.getComicIdsWithNewPages(req.user!.id)].sort((a, b) => a - b) });
+});
+
 router.get('/settings', (req: Request, res: Response) => {
     let totalUsedBytes = 0;
     for (const comic of db.getComicsForUser(req.user!.id)) {

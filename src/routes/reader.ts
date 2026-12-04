@@ -118,6 +118,7 @@ function panelInComic(panelId: unknown, comicId: number): Panel | null {
 
 // The JSON every in-reader navigation answers with.
 function navResponse(userId: number, comic: ReaderComic, panel: Panel) {
+    db.clearNewPagesIfSeen(userId, comic.id, panel.page_id);
     return {
         comic,
         panel,
@@ -165,8 +166,6 @@ router.get('/:id', async (req: Request, res: Response) => {
         return;
     }
     db.touchComicCacheAccess(comic.id);
-    // Opened: whatever was new is seen; the next notification starts anew.
-    db.clearNewPagesAfter(req.user!.id, comic.id);
 
     let panel = readerCache.getCurrentPanel();
     if (!panel) {
@@ -177,6 +176,10 @@ router.get('/:id', async (req: Request, res: Response) => {
         res.status(404).send('No panels available for this comic yet. Make sure its selectors are configured.');
         return;
     }
+    // Opened on one of the new pages (a notification, "New"): seen. The
+    // app icon's count on this page follows.
+    db.clearNewPagesIfSeen(req.user!.id, comic.id, panel.page_id);
+    res.locals.newPagesCount = db.getComicIdsWithNewPages(req.user!.id).size;
 
     if (db.getEffectiveReadingMode(comic) === 'scroll') {
         const window = await readerCache.getWindowAround(panel.page_id, panel.id, SCROLL_WINDOW_SIZE, SCROLL_WINDOW_SIZE);
@@ -275,6 +278,7 @@ router.post('/:id/scroll-position', async (req: Request, res: Response) => {
     if (following) {
         db.updateLastRead(req.user!.id, comic.id, panel.page_id, panel.id);
     }
+    db.clearNewPagesIfSeen(req.user!.id, comic.id, panel.page_id);
 
     // Keep the cache cursor in sync too, so a mode switch back to paged
     // picks up here.
