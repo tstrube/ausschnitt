@@ -25,6 +25,7 @@ Teach Ausschnitt the image and navigation elements for a comic once, then it can
 - **Sites must work without JavaScript.** Pages are fetched as plain HTML and their scripts never run, so a comic whose image or navigation links are created by JavaScript can't be read.
 - **No bot protection or logins.** Sites behind a challenge page (such as Cloudflare's "checking your browser") or a login wall can't be fetched.
 - **Panel splitting needs gutters.** Pages are split where the panels are separated by gaps in the page's background color. Pages without such gaps, or with irregular layouts, stay whole - you still read them, just not panel by panel.
+- **Web Push on Android needs Google Play services.** Chrome and Brave deliver Web Push through Google's messaging service (in Brave, also turn on *Use Google services for push messaging*). Without it - for example on GrapheneOS without sandboxed Google Play - use ntfy. In the [Android app](#android-app), Web Push also needs a server reachable from the internet.
 
 Improvements are welcome - see [Contributing](#contributing).
 
@@ -137,12 +138,13 @@ To update, run `git pull` and `docker build -t ausschnitt:latest .` again on the
 
 ## Android app
 
-Browsers other than Chrome (Brave, Firefox, ...) can't install a web app properly on Android: its home screen icon carries the browser's logo. The Android app avoids that. It's a small wrapper that opens your server full screen in your browser, so it looks and works like the installed web app, notifications included, with a plain icon.
+Browsers other than Chrome (Brave, Firefox, ...) can't install a web app properly on Android: its home screen icon carries the browser's logo. The Android app avoids that. It's a small wrapper that opens your server full screen in your browser, so it looks and works like the installed web app, with a plain icon.
 
 - **Install:** on Android, open **Settings** (⚙) in Ausschnitt and tap **Download** under *App* - or get `ausschnitt.apk` from the [`android` release](https://github.com/tstrube/ausschnitt/releases/tag/android). Android asks once to allow installing apps from your browser.
 - **First launch** asks for your server's address (HTTPS is required). Long-press the app icon for **Change server**.
 - **Your server needs no setup:** every Ausschnitt server serves `/.well-known/assetlinks.json`, which tells the browser to trust the app. Behind a reverse proxy, that path must reach Ausschnitt.
 - **The browser** must support Trusted Web Activities (Chrome, Brave and Samsung Internet do). Otherwise the app opens with a small toolbar.
+- **Web Push in the app needs a server reachable from the internet.** The browser only lets the app show the site's notifications once it has confirmed that the app belongs to the site, and Chrome and Brave confirm that through Google's servers, which fetch `/.well-known/assetlinks.json` from your server. If only your home network or VPN can reach it, the app still works, but turning on Web Push fails with "Notifications are blocked". Use [ntfy](https://ntfy.sh) instead - its own app delivers the notifications - or the browser's shortcut, which carries the browser's logo.
 
 The app is built by GitHub Actions (`.github/workflows/android.yml`) from `android/` on every change there. A fork that builds its own app adds its own signing key as the secrets `ANDROID_KEYSTORE_BASE64` (the keystore, base64) and `ANDROID_KEYSTORE_PASSWORD` (alias `ausschnitt`), and the same workflow builds and publishes it - or open `android/` in Android Studio. A fork that signs with its own key puts that key's SHA-256 fingerprint (and its own package name, if it changes it) into `public/.well-known/assetlinks.json` and its own release URL into `src/routes/index.ts`.
 
