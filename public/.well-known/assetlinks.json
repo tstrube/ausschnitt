@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "de.timostrube.ausschnitt",
+    "sha256_cert_fingerprints": ["34:AD:A6:5C:8E:58:F0:43:A8:0C:6A:67:A4:2B:18:82:2F:F1:62:4E:E1:BB:4A:0C:1D:67:0D:BE:65:A7:37:B8"]
+  }
+}]

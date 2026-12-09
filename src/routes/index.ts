@@ -12,6 +12,9 @@ import { Schedule, WEEKDAYS, describeSchedule, parseDays, parseTime, serverTimeZ
 
 export const router = Router();
 
+// The Android app (android/), published by .github/workflows/android.yml.
+const ANDROID_APP_URL = 'https://github.com/tstrube/ausschnitt/releases/download/android/ausschnitt.apk';
+
 
 router.get('/', (req: Request, res: Response) => {
     const comics = db.getComicsForUser(req.user!.id);
@@ -50,7 +53,8 @@ router.get('/settings', (req: Request, res: Response) => {
         weekdays: WEEKDAYS,
         scheduleText: describeSchedule(req.user!.notify_schedule),
         ntfyError: typeof req.query.ntfy === 'string' ? NTFY_ERRORS[req.query.ntfy] ?? null : null,
-        timezoneLabel: serverTimeZone()
+        timezoneLabel: serverTimeZone(),
+        androidAppUrl: ANDROID_APP_URL
     });
 });
 

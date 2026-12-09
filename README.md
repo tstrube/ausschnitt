@@ -16,7 +16,7 @@ Teach Ausschnitt the image and navigation elements for a comic once, then it can
 - Optional multiple accounts with password-protected profiles
 - Shared comic downloads between accounts on the same instance
 - Optional new-page notifications via Web Push, or via [ntfy](https://ntfy.sh) without Google's or Apple's servers
-- Installable PWA with an offline fallback page
+- Installable PWA with an offline fallback page, and an [Android app](#android-app) without the browser's mark on its icon
 - SQLite storage and local image files; no external database required
 - A built-in manual (the ❓ button), shown automatically on each account's first login
 
@@ -134,6 +134,17 @@ This gives a stack whose Compose file you can edit in Portainer.
 3. Click **Deploy the stack**.
 
 To update, run `git pull` and `docker build -t ausschnitt:latest .` again on the host, then open the stack in Portainer and click **Update the stack**.
+
+## Android app
+
+Browsers other than Chrome (Brave, Firefox, ...) can't install a web app properly on Android: its home screen icon carries the browser's logo. The Android app avoids that. It's a small wrapper that opens your server full screen in your browser, so it looks and works like the installed web app, notifications included, with a plain icon.
+
+- **Install:** on Android, open **Settings** (⚙) in Ausschnitt and tap **Download** under *App* - or get `ausschnitt.apk` from the [`android` release](https://github.com/tstrube/ausschnitt/releases/tag/android). Android asks once to allow installing apps from your browser.
+- **First launch** asks for your server's address (HTTPS is required). Long-press the app icon for **Change server**.
+- **Your server needs no setup:** every Ausschnitt server serves `/.well-known/assetlinks.json`, which tells the browser to trust the app. Behind a reverse proxy, that path must reach Ausschnitt.
+- **The browser** must support Trusted Web Activities (Chrome, Brave and Samsung Internet do). Otherwise the app opens with a small toolbar.
+
+The app is built by GitHub Actions (`.github/workflows/android.yml`) from `android/` on every change there. A fork that builds its own app adds its own signing key as the secrets `ANDROID_KEYSTORE_BASE64` (the keystore, base64) and `ANDROID_KEYSTORE_PASSWORD` (alias `ausschnitt`), and the same workflow builds and publishes it - or open `android/` in Android Studio. A fork that signs with its own key puts that key's SHA-256 fingerprint (and its own package name, if it changes it) into `public/.well-known/assetlinks.json` and its own release URL into `src/routes/index.ts`.
 
 ## Security
 

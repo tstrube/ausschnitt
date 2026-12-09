@@ -1,0 +1,7 @@
+/ausschnitt.apk
+/build/
+/app/build/
+/.gradle/
+/local.properties
+*.keystore
+/.secrets/

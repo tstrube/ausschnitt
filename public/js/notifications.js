@@ -96,6 +96,18 @@
         render();
     }
 
+    // A browser without its push service fails the subscription with an
+    // AbortError - Brave keeps it off until "Use Google services for push
+    // messaging" is turned on.
+    function subscribeError(err) {
+        if (err && err.name === 'AbortError') {
+            return navigator.brave
+                ? 'Brave’s push service is off: turn on “Use Google services for push messaging” in Brave’s Privacy and security settings, then try again.'
+                : 'This browser’s push service isn’t available.';
+        }
+        return "Couldn't change notification settings.";
+    }
+
     toggleBtn.addEventListener('click', async () => {
         toggleBtn.disabled = true;
         try {
@@ -118,7 +130,7 @@
             }
         } catch (err) {
             console.error(err);
-            showToast("Couldn't change notification settings.", { type: 'error' });
+            showToast(subscribeError(err), { type: 'error', duration: 10000 });
         }
         toggleBtn.disabled = false;
         render();

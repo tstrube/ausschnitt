@@ -657,8 +657,8 @@ function partition(r: Raster, box: Box, colors: GutterColors, minSize: { width: 
     const gutterColors = pageLevel ? colors.page : colors.inside;
     for (const columns of [false, true]) {
         const minPart = columns ? minSize.width : minSize.height;
-        const start = columns ? box.left : box.top;
-        const end = columns ? box.left + box.width : box.top + box.height;
+        let start = columns ? box.left : box.top;
+        let end = columns ? box.left + box.width : box.top + box.height;
         let first = start;
         let last = end;
         if (pageLevel && !columns) {
@@ -668,6 +668,16 @@ function partition(r: Raster, box: Box, colors: GutterColors, minSize: { width: 
             const lines = findGutters(r, box, false, gutterColors, 1, TITLE_LINE_NOISE);
             while (lines.length && lines[0].from - first < minPart) first = lines.shift()!.to;
             while (lines.length && last - lines[lines.length - 1].to < minPart) last = lines.pop()!.from;
+            // Without them, the page's margin: a title or footer wider than
+            // the panels set its sides.
+            if (first !== start || last !== end) {
+                const panels = trimMargin(r, { left: box.left, top: first, width: box.width, height: last - first }, gutterColors);
+                if (panels.width > 0 && panels.height > 0) {
+                    box = panels;
+                    start = first = box.top;
+                    end = last = box.top + box.height;
+                }
+            }
         }
         const gutters = findGutters(r, box, columns, gutterColors, MIN_GUTTER_PX)
             .filter(g => g.from >= first && g.to <= last);

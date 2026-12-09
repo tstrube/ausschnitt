@@ -79,7 +79,17 @@ block content
                     span.settings-hint Keeps comics and their Select Elements setup
                 button.btn.btn-sm.btn-outline-warning.js-clear-btn.settings-value(type='button' data-clear-url='/clear-all' data-clear-label='Clear all downloaded pages for every comic') Clear all
 
+    //- Shown on Android only, and not inside the app itself (js/androidApp.js).
+    #androidApp(hidden)
+        .settings-group-title App
+        .list-group.mb-4
+            a.list-group-item.list-group-item-action.settings-row(href=androidAppUrl)
+                span.settings-label Android app
+                    span.settings-hint Ausschnitt as its own app, without the browser's mark on the icon · asks for this server's address once
+                span.settings-value Download
+
     script(src='/js/twoClickConfirm.js')
+    script(src='/js/androidApp.js')
     script(src='/js/comicList.js')
     script(src='/js/notifications.js')
     script(src='/js/keepScroll.js')

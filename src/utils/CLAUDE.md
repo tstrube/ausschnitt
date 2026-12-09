@@ -12,7 +12,8 @@ these are the invariants a change must keep:
   and so on, while every part is panel-sized (8% of the page, a very tall
   page measured as if cut to 1.5 times its width); at the page level a
   too-small part at the top or bottom is the title or footer and is
-  dropped. No special case for a single page: a fix stays
+  dropped, and the page margin is measured again without it (a footer
+  wider than the panels doesn't set their sides). No special case for a single page: a fix stays
   inside this model or leaves the page whole.
 - **The safe direction is no split.** Anything that isn't a confident
   split stays one whole panel - an unsplit page is a minor inconvenience,

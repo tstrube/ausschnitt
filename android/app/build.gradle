@@ -1,0 +1,43 @@
+plugins { id 'com.android.application' }
+
+// The package name and signing key are the app's identity: every Ausschnitt
+// server's public/.well-known/assetlinks.json names both, so the browser
+// opens the server full screen in this app. A fork that signs its own build
+// changes both there too.
+def keystore = System.getenv('KEYSTORE')
+
+android {
+    namespace 'de.timostrube.ausschnitt'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'de.timostrube.ausschnitt'
+        minSdk 21
+        targetSdk 35
+        versionCode((System.getenv('VERSION_CODE') ?: '1') as int)
+        versionName System.getenv('VERSION_NAME') ?: '1.0'
+    }
+    signingConfigs {
+        release {
+            if (keystore) {
+                storeFile file(keystore)
+                storePassword System.getenv('KEYSTORE_PASSWORD')
+                keyAlias 'ausschnitt'
+                keyPassword System.getenv('KEYSTORE_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig keystore ? signingConfigs.release : null
+            minifyEnabled false
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+}

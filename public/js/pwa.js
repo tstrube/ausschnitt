@@ -33,6 +33,15 @@
     });
 })();
 
+// The Android app (android/) opens the server with ?app=android. Its visit
+// stays one browser tab, so sessionStorage keeps the mark for every page
+// after - not localStorage, which the browser shares with its own tabs.
+try {
+    if (new URLSearchParams(location.search).get('app') === 'android') sessionStorage.setItem('ausschnitt:androidApp', '1');
+} catch {
+    // Storage blocked - the app's pages then offer the app too.
+}
+
 if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
         navigator.serviceWorker.register('/sw.js').catch(err => console.warn('Service worker registration failed', err));

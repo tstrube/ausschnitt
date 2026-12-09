@@ -372,6 +372,28 @@ test('footer text right against the last panel, with no gutter between them, sta
     assert.deepEqual(boxes[1], { left: 21, top: 211, width: 358, height: 180 });
 });
 
+test('footer text wider than the panels does not widen the panels on the page margin', () => {
+    // White page, a 2 x 2 grid of black-framed panels 25px in from the
+    // sides, and a footer line of grey "letters" from 6px to 394px.
+    const width = 400, height = 460;
+    const buffer = Buffer.alloc(width * height * 3, 255);
+    const fill = (x0: number, y0: number, x1: number, y1: number, v: number) => {
+        for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) buffer.fill(v, (y * width + x) * 3, (y * width + x) * 3 + 3);
+    };
+    for (const [x0, y0] of [[25, 25], [210, 25], [25, 225], [210, 225]]) {
+        fill(x0, y0, x0 + 165, y0 + 180, 0);
+        fill(x0 + 3, y0 + 3, x0 + 162, y0 + 177, 170);
+    }
+    for (let x = 6; x < 394; x += 6) fill(x, 432, x + 3, 442, 100);
+
+    const boxes = detectPanelBoxes(buffer, width, height, 3);
+    assert.equal(boxes.length, 4);
+    for (const b of boxes) {
+        assert.ok(b.left >= 25 && b.left + b.width <= 375, `panel ${JSON.stringify(b)} reaches into the margin`);
+        assert.ok(b.width >= 160 && b.width <= 165);
+    }
+});
+
 test('keeps a wide shape glued below the last panel on a black page - not lettering', () => {
     // Same page as the footer test, but one wide white shape instead of
     // thin letters, touching the panel: a bubble or other art, so the panel

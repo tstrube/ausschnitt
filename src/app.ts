@@ -1,5 +1,6 @@
 import express, { NextFunction, Request, Response } from 'express';
 import compression from 'compression';
+import path from 'path';
 import session from 'express-session';
 import crypto from 'crypto';
 import createError, { HttpError } from 'http-errors';
@@ -31,6 +32,9 @@ app.use(compression());
 // gets a fresh timestamp-prefixed filename), so they can be cached forever.
 app.use('/images', express.static(IMAGES_DIR, { maxAge: '30d', immutable: true }));
 app.use(express.static(PUBLIC_DIR));
+// assetlinks.json names the Android app (android/), so the browser opens
+// this server full screen in it. Static serving skips dot-folders.
+app.use('/.well-known', express.static(path.join(PUBLIC_DIR, '.well-known')));
 app.use('/vendor/bootstrap', express.static(BOOTSTRAP_CSS_DIR));
 
 app.get('/favicon.ico', (req: Request, res: Response) => res.status(204).end());

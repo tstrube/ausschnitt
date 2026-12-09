@@ -125,6 +125,21 @@ notifications), `src/utils/CLAUDE.md` (panel splitting),
   resume-history restore/bookmark Go are previews; only "Save Resume
   Point" commits a jump.
 
+## Android app
+
+`android/` is a Trusted Web Activity wrapper (a Java app on Google's
+`androidbrowserhelper`): it asks once for the server's address, then opens
+it full screen in the browser, launched as `/?app=android`
+(`public/js/pwa.js` marks the visit so the settings page doesn't offer the
+app inside it). The browser trusts it because every server serves
+`public/.well-known/assetlinks.json` (package name and signing key
+fingerprint - the same for every deployment, no configuration).
+`.github/workflows/android.yml` builds it and publishes `ausschnitt.apk` on
+the `android` release (signed with the `ANDROID_KEYSTORE_BASE64` /
+`ANDROID_KEYSTORE_PASSWORD` secrets; without them it only checks the
+build). Changing the package name or key means changing assetlinks.json in
+the same release.
+
 ## Request flow
 
 1. `GET /` - the account's comics (`views/index.pug`); each links to
