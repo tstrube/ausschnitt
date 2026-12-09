@@ -108,6 +108,29 @@
         return "Couldn't change notification settings.";
     }
 
+    // The browser's answer when it didn't allow notifications: blocked for
+    // this site, or no decision at all - the prompt was dismissed, or the
+    // browser didn't show one (inside the Android app, Brave asks the app,
+    // which shows Android's own prompt).
+    function permissionError(permission) {
+        if (permission === 'denied') {
+            return 'Notifications are blocked for this site - allow them in the browser’s site settings (Notifications), then try again.';
+        }
+        let inApp = false;
+        try {
+            inApp = sessionStorage.getItem('ausschnitt:androidApp') === '1';
+        } catch { /* storage unavailable */ }
+        if (inApp) {
+            // The browser only lets the app answer for this site once it has linked the app to it.
+            // It does that when the app opens, but remembers the link until the browser restarts,
+            // so after a reinstall the link is missing and the request is refused without a prompt.
+            return 'The browser hasn’t linked this app to the site yet. Force-stop the browser (Android settings → Apps → the browser → Force stop), then open Ausschnitt again and turn notifications on.';
+        }
+        return navigator.brave
+            ? 'Brave didn’t ask for permission ("' + permission + '"). Check Brave’s site settings for notifications, and that Brave itself may send notifications in Android’s settings.'
+            : 'The browser didn’t give permission ("' + permission + '") - try again, or allow notifications for this site in its settings.';
+    }
+
     toggleBtn.addEventListener('click', async () => {
         toggleBtn.disabled = true;
         try {
@@ -126,6 +149,8 @@
                         applicationServerKey: await getServerKey()
                     });
                     await postJson('/push/subscribe', { subscription: subscription.toJSON() });
+                } else {
+                    showToast(permissionError(permission), { type: 'error', duration: 10000 });
                 }
             }
         } catch (err) {
