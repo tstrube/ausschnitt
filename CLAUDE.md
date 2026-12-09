@@ -43,6 +43,10 @@ notifications), `src/utils/CLAUDE.md` (panel splitting),
 - **Paths** come from `src/paths.ts` (`DATA_DIR`, `IMAGES_DIR`, `DB_PATH`,
   `VIEWS_DIR`, `PUBLIC_DIR`, `BOOTSTRAP_CSS_DIR`) - never
   `__dirname`-relative paths, which differ between `src/` and `dist/`.
+- **Scripts and stylesheets** in views are linked as
+  `asset('/js/name.js')` (`src/utils/assetUrl.ts`): the path plus a hash
+  of the file's content, so a reverse proxy's or browser's cache can't
+  serve an old copy after an update - never a bare `/js/` or `/css/` path.
 - **Dates** are displayed through `src/utils/formatDate.ts`'s
   `formatDateTime` (year-first, 24-hour), never `toLocaleString()`
   (server-locale dependent).

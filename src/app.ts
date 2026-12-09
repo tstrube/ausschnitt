@@ -20,11 +20,14 @@ import * as pushRoutes from './routes/push';
 import { startNewPageNotifier } from './newPageNotifier';
 import { requireSetup, resolveUser } from './middleware/auth';
 import { VIEWS_DIR, PUBLIC_DIR, IMAGES_DIR, BOOTSTRAP_CSS_DIR } from './paths';
+import { assetUrl } from './utils/assetUrl';
 
 const app = express();
 
 app.set('views', VIEWS_DIR);
 app.set('view engine', 'pug');
+// Script and stylesheet URLs in views carry a content hash (utils/assetUrl.ts).
+app.locals.asset = assetUrl;
 
 app.use(compression());
 

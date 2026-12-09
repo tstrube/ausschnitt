@@ -1,7 +1,7 @@
 extends layout
 
 block head
-    link(rel='stylesheet' href='/css/reader.css')
+    link(rel='stylesheet' href=asset('/css/reader.css'))
 
 block body
     //- reader-rtl: the loading spinner turns counterclockwise, like the
@@ -42,7 +42,7 @@ block body
             button#nextBtn.btn.btn-outline-light(aria-label='Next') ▶
             button#latestBtn.btn.btn-outline-light(aria-label='Latest page') ⏭
 
-    script(src='/js/reader.js')
+    script(src=asset('/js/reader.js'))
     script.
         const comicId = !{comic.id};
         const comicTitle = !{JSON.stringify(comic.title)};

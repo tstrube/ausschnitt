@@ -1,7 +1,7 @@
 extends layout
 
 block head
-    link(rel='stylesheet' href='/css/settings.css')
+    link(rel='stylesheet' href=asset('/css/settings.css'))
 
 block content
     include includes/schedule-picker
@@ -88,8 +88,8 @@ block content
                     span.settings-hint Ausschnitt as its own app, without the browser's mark on the icon · asks for this server's address once
                 span.settings-value Download
 
-    script(src='/js/twoClickConfirm.js')
-    script(src='/js/androidApp.js')
-    script(src='/js/comicList.js')
-    script(src='/js/notifications.js')
-    script(src='/js/keepScroll.js')
+    script(src=asset('/js/twoClickConfirm.js'))
+    script(src=asset('/js/androidApp.js'))
+    script(src=asset('/js/comicList.js'))
+    script(src=asset('/js/notifications.js'))
+    script(src=asset('/js/keepScroll.js'))

@@ -18,19 +18,19 @@ html(data-bs-theme='dark' data-new-pages=newPagesCount data-new-comics=newComicI
         //- The page draws behind the status bar itself - see css/status-bar.css.
         meta(name='apple-mobile-web-app-status-bar-style' content='black-translucent')
         meta(name='color-scheme' content='dark')
-        link(rel='stylesheet' href='/vendor/bootstrap/bootstrap.min.css')
-        link(rel='stylesheet' href='/css/dark.css')
-        link(rel='stylesheet' href='/css/toast.css')
-        link(rel='stylesheet' href='/css/buttons.css')
-        link(rel='stylesheet' href='/css/status-bar.css')
-        link(rel='stylesheet' href='/css/page-loading.css')
+        link(rel='stylesheet' href=asset('/vendor/bootstrap/bootstrap.min.css'))
+        link(rel='stylesheet' href=asset('/css/dark.css'))
+        link(rel='stylesheet' href=asset('/css/toast.css'))
+        link(rel='stylesheet' href=asset('/css/buttons.css'))
+        link(rel='stylesheet' href=asset('/css/status-bar.css'))
+        link(rel='stylesheet' href=asset('/css/page-loading.css'))
         block head
     body
         //- Holds the iOS status bar's color - see css/status-bar.css.
         .status-bar-backdrop(aria-hidden='true')
-        script(src='/js/toast.js')
-        script(src='/js/pwa.js')
-        script(src='/js/pageLoading.js')
+        script(src=asset('/js/toast.js'))
+        script(src=asset('/js/pwa.js'))
+        script(src=asset('/js/pageLoading.js'))
         block body
             nav.navbar.navbar-dark.bg-dark.mb-4
                 .container-fluid

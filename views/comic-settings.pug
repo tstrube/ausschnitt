@@ -1,8 +1,8 @@
 extends layout
 
 block head
-    link(rel='stylesheet' href='/css/lists.css')
-    link(rel='stylesheet' href='/css/settings.css')
+    link(rel='stylesheet' href=asset('/css/lists.css'))
+    link(rel='stylesheet' href=asset('/css/settings.css'))
 
 block content
     include includes/schedule-picker
@@ -141,6 +141,6 @@ block content
                 span.settings-label Remove comic
                     span.settings-hint= showAccountSwitch ? 'Removes the comic and your settings for it - other accounts reading it keep it' : 'Removes the comic with all its settings and cache'
                 button.btn.btn-sm.btn-outline-danger.js-delete-btn(type='button' data-delete-url=`/delete/${comic.id}`) Delete
-        script(src='/js/twoClickConfirm.js')
-        script(src='/js/comicList.js')
-    script(src='/js/keepScroll.js')
+        script(src=asset('/js/twoClickConfirm.js'))
+        script(src=asset('/js/comicList.js'))
+    script(src=asset('/js/keepScroll.js'))
