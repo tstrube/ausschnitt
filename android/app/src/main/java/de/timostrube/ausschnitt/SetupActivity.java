@@ -41,8 +41,11 @@ public class SetupActivity extends Activity {
         buildForm(saved);
     }
 
+    // As a new task, like a launcher icon starts it: otherwise LauncherActivity
+    // restarts itself in one, counts its first instance as a running app and
+    // closes both without opening the browser.
     private void open() {
-        startActivity(new Intent(this, TwaActivity.class));
+        startActivity(new Intent(this, TwaActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         finish();
     }
 
