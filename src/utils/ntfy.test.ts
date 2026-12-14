@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isAllowedNtfyUrl, parseNtfyUrl } from './ntfy';
+import { androidAppLink, isAllowedNtfyUrl, parseNtfyUrl } from './ntfy';
 
 test('splits an ntfy topic URL into the server and the topic', () => {
     assert.deepEqual(parseNtfyUrl('https://ntfy.sh/ausschnitt-x7Kq_2'), { base: 'https://ntfy.sh/', topic: 'ausschnitt-x7Kq_2' });
@@ -21,4 +21,12 @@ test('a private-network ntfy server is only for accounts that may use one', asyn
     assert.equal(await isAllowedNtfyUrl('http://192.168.1.5:8080/comics', true), true);
     assert.equal(await isAllowedNtfyUrl('http://192.168.1.5:8080/comics', false), false);
     assert.equal(await isAllowedNtfyUrl('http://127.0.0.1/comics', false), false);
+});
+
+test('the Android app link is the same page, marked as the app\'s', () => {
+    assert.equal(androidAppLink('https://as.example.com/'), 'ausschnitt://as.example.com/?app=android');
+    assert.equal(
+        androidAppLink('https://as.example.com:8443/open.html?to=%2Freader%2F3%2Fopen%2Fnotification&dir=rtl'),
+        'ausschnitt://as.example.com:8443/open.html?to=%2Freader%2F3%2Fopen%2Fnotification&dir=rtl&app=android'
+    );
 });

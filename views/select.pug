@@ -4,7 +4,9 @@ block head
     link(rel='stylesheet' href=asset('/css/select.css'))
 
 block body
-    .select-shell
+    //- A new comic has no id yet: it's stored once every element is picked
+    //- (js/selectorOverlay.js, routes/select.ts).
+    .select-shell(data-comic-id=comic.id || false data-new-comic=comic.id ? false : { url: comic.url, title: comic.title, reading_direction: comic.reading_direction })
         .select-topbar
             a.btn.btn-outline-light.btn-icon(href='/' aria-label='Home' title='Home') 🏠
             span.select-title Select Elements for "#{comic.title}"
@@ -19,6 +21,4 @@ block body
 
         iframe#comicFrame.select-frame(src=`/proxy?url=${encodeURIComponent(comic.url)}`)
 
-    script(src="/js/selectorOverlay.js")
-    script.
-        const comicId = !{comic.id};
+    script(src=asset('/js/selectorOverlay.js'))

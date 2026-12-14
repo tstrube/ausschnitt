@@ -59,6 +59,9 @@ export interface SelectorFingerprint {
     parentTag: string;
     siblingTags: string[];
     text?: string;
+    /** For an element without text (an icon-only link): its title,
+     * aria-label or rel - what tells "First" from "Last" there. */
+    label?: string;
 }
 
 export interface Page {

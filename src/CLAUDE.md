@@ -3,7 +3,10 @@
 - **Comic crawling model**: each comic stores five `SelectorFingerprint`
   JSON blobs (`selector_image`, `selector_next`, `selector_back`,
   `selector_first`, `selector_latest`): `{ selector, tag, classes,
-  parentTag, siblingTags, text }`. `utils/matchSelector.ts` tries the
+  parentTag, siblingTags, text, label }` - `label` is an icon-only
+  link's title/aria-label/rel, and its `selector` is narrowed to that
+  attribute when the classes alone match several elements (cad-comic's
+  First and Last are two such arrows). `utils/matchSelector.ts` tries the
   exact `selector` first, then scores every element of the recorded `tag`
   against the rest of the fingerprint, so navigation survives minor markup
   changes on the comic's site. `utils/fetch.ts` crawls forward/backward
@@ -150,7 +153,12 @@
   Every notification also goes to the account's ntfy topic if it
   set one (`users.ntfy_url`/`ntfy_token`, `utils/ntfy.ts`, published as
   JSON, tap target from `ntfy_origin` - the address the app was used from
-  when it was set) - for phones without Google's or Apple's push; checks
+  when it was set) - for phones without Google's or Apple's push. Once
+  the account opens the Android app (`GET /?app=android`, or the topic is
+  saved inside it), `users.ntfy_android_app` makes the tap an
+  `ausschnitt://` link the app opens (`androidAppLink`), with an "Open in
+  browser" button for devices without it; saving the topic again outside
+  the app clears it. Checks
   run for an account with either a device or a topic. Devices opt in on
   `/settings` (`public/js/notifications.js`,
   `routes/push.ts`); subscriptions answered 404/410 are pruned. The VAPID

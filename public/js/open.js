@@ -5,6 +5,13 @@
 // crafted link send someone off-site.
 (() => {
     const params = new URLSearchParams(location.search);
+    // A tap opened in the Android app (ntfy's ausschnitt:// link) - noted
+    // for the pages after, like js/pwa.js does for the app's start.
+    try {
+        if (params.get('app') === 'android') sessionStorage.setItem('ausschnitt:androidApp', '1');
+    } catch {
+        // Storage blocked.
+    }
     const to = params.get('to') || '';
     if (params.get('dir') === 'rtl') document.querySelector('.page-loading').classList.add('rtl');
     // After the spinner's first frame is on screen: the browser keeps

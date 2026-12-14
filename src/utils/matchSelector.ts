@@ -9,11 +9,15 @@ function queryCandidates(selector: string, root: Document | Element): Element[] 
     }
 }
 
+// Where an icon-only link names itself (public/js/selectorOverlay.js
+// records the first one it has as the fingerprint's label).
+const LABEL_ATTRIBUTES = ['title', 'aria-label', 'rel'];
+
 interface ScoredElement {
     el: Element;
     score: number;
     /** Whether the score is backed by something specific to *this* element
-     * (its own class list or its text), as opposed to purely generic shape
+     * (its own class list, its text or its label), as opposed to purely generic shape
      * signals (tag/parentTag/sibling tags) that every sibling-like element
      * on the page (other list items, other links) shares equally. */
     specific: boolean;
@@ -40,6 +44,11 @@ function scoreElement(el: Element, fingerprint: SelectorFingerprint): ScoredElem
 
     const textContent = (el.textContent || '').trim();
     if (fingerprint.text && textContent.includes(fingerprint.text)) {
+        score += 1;
+        specific = true;
+    }
+
+    if (fingerprint.label && LABEL_ATTRIBUTES.some(name => el.getAttribute(name) === fingerprint.label)) {
         score += 1;
         specific = true;
     }

@@ -152,3 +152,36 @@ test('bestMatch refuses to guess between tied candidates with no distinguishing 
     const el = matchElementByFingerprint(fingerprint, doc);
     assert.equal(el, null);
 });
+
+// cad-comic.com: First and Last are icon-only arrows of the same class as
+// every other nav button (comments, share), told apart only by their title.
+const ICON_NAV = `
+    <div>
+      <a class="nav-btn" href="/first" title="First Comic"><i class="fa"></i></a>
+      <a class="nav-btn" href="/p12"><span>Previous</span></a>
+      <a class="nav-btn" href="/p14"><span>Next</span></a>
+      <a class="nav-btn" href="/last" title="Last Comic"><i class="fa"></i></a>
+    </div>
+    <div>
+      <a class="nav-btn" href="#comments" aria-label="View comments"><i class="fa"></i></a>
+      <a class="nav-btn" href="/share" aria-label="Share"><i class="fa"></i></a>
+      <a class="nav-btn" href="/share2" aria-label="Share"><i class="fa"></i></a>
+    </div>`;
+
+test('an icon-only link is found by its label, through the selector', () => {
+    const doc = makeDoc(ICON_NAV);
+    const fingerprint: SelectorFingerprint = {
+        selector: 'a.nav-btn[title="Last Comic"]', tag: 'a', classes: ['nav-btn'], parentTag: 'div',
+        siblingTags: ['a', 'a', 'a', 'a'], label: 'Last Comic'
+    };
+    assert.equal(matchElementByFingerprint(fingerprint, doc)?.getAttribute('href'), '/last');
+});
+
+test('an icon-only link is found by its label when the selector no longer matches', () => {
+    const doc = makeDoc(ICON_NAV.replace(/nav-btn/g, 'btn'));
+    const fingerprint: SelectorFingerprint = {
+        selector: 'a.nav-btn[title="First Comic"]', tag: 'a', classes: ['nav-btn'], parentTag: 'div',
+        siblingTags: ['a', 'a', 'a', 'a'], label: 'First Comic'
+    };
+    assert.equal(matchElementByFingerprint(fingerprint, doc)?.getAttribute('href'), '/first');
+});

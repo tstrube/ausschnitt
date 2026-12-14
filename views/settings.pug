@@ -45,6 +45,7 @@ block content
             .d-flex.flex-wrap.gap-2
                 input#ntfy-url.form-control.form-control-sm.flex-grow-1(type='url' name='ntfy_url' value=user.ntfy ? user.ntfy.url : '' placeholder='https://ntfy.sh/your-long-random-topic' autocomplete='off' style='min-width: 12rem; width: auto')
                 input.form-control.form-control-sm.flex-grow-1(type='password' name='ntfy_token' placeholder=user.ntfy && user.ntfy.token ? 'Access token saved' : 'Access token (optional)' autocomplete='new-password' aria-label='Access token' style='min-width: 8rem; width: auto')
+                input(type='hidden' name='android_app' value='')
                 button.btn.btn-sm.btn-outline-secondary(type='submit') Save
         form.list-group-item.settings-row.settings-row-stacked(method='POST' action='/settings/notification-schedule' onchange='this.submit()')
             span.settings-label Check for new pages

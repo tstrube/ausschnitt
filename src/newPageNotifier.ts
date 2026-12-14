@@ -3,7 +3,7 @@ import * as db from './db';
 import { Comic } from './types';
 import { getComicImageSrc, isComicHomeUrl, resolveNavUrl } from './utils/fetch';
 import { lastOccurrence, serverTimeZone } from './utils/schedule';
-import { isAllowedNtfyUrl, parseNtfyUrl, sendNtfy } from './utils/ntfy';
+import { androidAppLink, isAllowedNtfyUrl, parseNtfyUrl, sendNtfy } from './utils/ntfy';
 
 // Background check for new pages, plus the Web Push delivery that tells
 // subscribed devices about them (public/sw.js shows the notification).
@@ -113,7 +113,12 @@ async function sendToNtfy(userId: number, payload: PushPayload): Promise<boolean
         const click = payload.comicId
             ? `${user.ntfy.origin}/open.html?${openParams(payload.comicId, payload.direction)}`
             : `${user.ntfy.origin}/`;
-        await sendNtfy(topic, user.ntfy.token, { title: payload.title, message: payload.body, click });
+        // For the Android app: the tap opens it, and a button the browser -
+        // for a device that reads the topic without the app.
+        const message = user.ntfy.androidApp
+            ? { title: payload.title, message: payload.body, click: androidAppLink(click), actions: [{ action: 'view' as const, label: 'Open in browser', url: click }] }
+            : { title: payload.title, message: payload.body, click };
+        await sendNtfy(topic, user.ntfy.token, message);
         return true;
     } catch (err) {
         console.error(`ntfy for user ${userId} failed:`, err);

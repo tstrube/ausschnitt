@@ -148,8 +148,13 @@ the same release.
 
 1. `GET /` - the account's comics (`views/index.pug`); each links to
    `/reader/:id` if it has a `selector_image`, otherwise `/select/:id`.
-2. `GET /add`, `POST /add` - add a comic by URL/title (`src/routes/add.ts`).
-3. `GET /select/:id`, `POST /select/:id` - the comic's site in an iframe
+2. `GET /add`, `POST /add` - add a comic by URL/title (`src/routes/add.ts`);
+   stores nothing yet unless the comic is already set up by another account.
+3. `GET /select?url=&title=&reading_direction=`, `POST /select` - a new
+   comic's Select Elements; the comic is only stored, with its selectors and
+   subscription, once the last element is picked (`db.addComic`), so leaving
+   halfway leaves nothing behind. `GET /select/:id`, `POST /select/:id` do
+   the same for a stored comic without selectors. Both show the comic's site in an iframe
    proxied through `GET /proxy` (around X-Frame-Options/CSP); the user
    clicks the image and nav elements in order
    (`public/js/selectorOverlay.js` builds the fingerprints), and the

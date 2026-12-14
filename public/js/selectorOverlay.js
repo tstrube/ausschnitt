@@ -51,6 +51,29 @@
     // page (every <img>, every <a>, every <li>), so a comic's image could
     // tie in score with, say, the site's menu icon.
     function buildSelector(el) {
+        return withLabel(el, buildBaseSelector(el));
+    }
+
+    // An icon-only link (no text) is often told apart from its neighbours
+    // only by its title, aria-label or rel - "First" and "Last" as two
+    // a.nav-btn arrows, say. When the selector alone matches several
+    // elements, it's narrowed to that attribute, which the fingerprint also
+    // keeps as its label.
+    const LABEL_ATTRIBUTES = ['title', 'aria-label', 'rel'];
+
+    function labelOf(el) {
+        if ((el.textContent || '').trim()) return undefined;
+        const name = LABEL_ATTRIBUTES.find(a => el.getAttribute(a));
+        return name ? { name, value: el.getAttribute(name) } : undefined;
+    }
+
+    function withLabel(el, selector) {
+        const label = labelOf(el);
+        if (!label || el.ownerDocument.querySelectorAll(selector).length <= 1) return selector;
+        return `${selector}[${label.name}="${CSS.escape(label.value)}"]`;
+    }
+
+    function buildBaseSelector(el) {
         const tag = el.tagName.toLowerCase();
         if (el.id) return `#${CSS.escape(el.id)}`;
 
@@ -102,7 +125,8 @@
             classes,
             parentTag: parent ? parent.tagName.toLowerCase() : '',
             siblingTags: parent ? Array.from(parent.children).map(c => c.tagName.toLowerCase()) : [],
-            text: (el.textContent || '').trim().slice(0, 50) || undefined
+            text: (el.textContent || '').trim().slice(0, 50) || undefined,
+            label: labelOf(el)?.value
         };
     }
 
@@ -260,16 +284,24 @@
 
     // There's no way to correct a selection once made, so there's nothing
     // left to confirm by the time the last one is picked - save immediately
-    // instead of making the user click a separate Finish button.
+    // instead of making the user click a separate Finish button. A new
+    // comic (no id yet) is only stored now, together with its selectors -
+    // leaving before this stores nothing.
     function finishSelection() {
-        fetch(`/select/${comicId}`, {
+        const shell = document.querySelector('.select-shell');
+        const comicId = shell.dataset.comicId;
+        const request = comicId
+            ? { url: `/select/${comicId}`, body: selectors }
+            : { url: '/select', body: { ...JSON.parse(shell.dataset.newComic), selectors } };
+        fetch(request.url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(selectors)
+            body: JSON.stringify(request.body)
         }).then(res => res.json())
             .then(data => {
                 if (data.success) {
-                    window.location.href = `/reader/${comicId}`;
+                    // Replaced, so Back from the reader doesn't return to a finished selection.
+                    window.location.replace(`/reader/${data.comicId}`);
                 } else {
                     showToast('Failed to save selectors.', { type: 'error' });
                 }

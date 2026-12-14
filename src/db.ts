@@ -111,6 +111,10 @@ function initDb(): void {
             ntfy_url TEXT DEFAULT NULL,
             ntfy_token TEXT DEFAULT NULL,
             ntfy_origin TEXT DEFAULT NULL,
+            -- The account opened the Android app (android/) since ntfy was
+            -- set: a tap on an ntfy notification opens the app (1) rather
+            -- than the browser (0).
+            ntfy_android_app INTEGER NOT NULL DEFAULT 0,
             -- Several comics new in the same check: one notification for
             -- all of them (1) or one each (0).
             notify_combine INTEGER NOT NULL DEFAULT 1
@@ -223,6 +227,8 @@ export interface NtfySettings {
     url: string;
     token: string | null;
     origin: string;
+    /** A tap opens the Android app rather than the browser. */
+    androidApp: boolean;
 }
 
 export type NotificationTarget = 'resume' | 'latest' | 'new';
@@ -243,6 +249,7 @@ interface UserRow {
     ntfy_url: string | null;
     ntfy_token: string | null;
     ntfy_origin: string | null;
+    ntfy_android_app: number;
     notify_combine: number;
 }
 
@@ -255,7 +262,7 @@ function mapUserRow(row: UserRow): User {
         has_seen_intro: !!row.has_seen_intro,
         notification_target: parseNotificationTarget(row.notification_target) ?? 'new',
         notify_schedule: { days: parseDays(row.notify_days), time: parseTime(row.notify_time) ?? DEFAULT_NOTIFY_TIME },
-        ntfy: row.ntfy_url && row.ntfy_origin ? { url: row.ntfy_url, token: row.ntfy_token, origin: row.ntfy_origin } : null,
+        ntfy: row.ntfy_url && row.ntfy_origin ? { url: row.ntfy_url, token: row.ntfy_token, origin: row.ntfy_origin, androidApp: row.ntfy_android_app === 1 } : null,
         notify_combine: row.notify_combine !== 0
     };
 }
@@ -265,8 +272,12 @@ export function setUserNotifyCombine(id: number, combine: boolean): void {
 }
 
 export function setUserNtfy(id: number, ntfy: NtfySettings | null): void {
-    db.prepare(`UPDATE users SET ntfy_url = ?, ntfy_token = ?, ntfy_origin = ? WHERE id = ?`)
-        .run(ntfy?.url ?? null, ntfy?.token ?? null, ntfy?.origin ?? null, id);
+    db.prepare(`UPDATE users SET ntfy_url = ?, ntfy_token = ?, ntfy_origin = ?, ntfy_android_app = ? WHERE id = ?`)
+        .run(ntfy?.url ?? null, ntfy?.token ?? null, ntfy?.origin ?? null, ntfy?.androidApp ? 1 : 0, id);
+}
+
+export function setUserNtfyAndroidApp(id: number): void {
+    db.prepare(`UPDATE users SET ntfy_android_app = 1 WHERE id = ? AND ntfy_url IS NOT NULL`).run(id);
 }
 
 export const DEFAULT_NOTIFY_TIME = '08:00';
@@ -412,6 +423,24 @@ export function insertComic(url: string, title: string, readingDirection: Readin
 
     db.prepare(`INSERT OR IGNORE INTO comic_subscriptions (user_id, comic_id) VALUES (?, ?)`).run(userId, comicId);
     return comicId;
+}
+
+// A comic added with its selectors, stored together once Select Elements
+// is done (routes/select.ts). If another account set the same comic up in
+// the meantime, its selectors stay and this account just subscribes.
+export function addComic(
+    url: string,
+    title: string,
+    readingDirection: ReadingDirection,
+    userId: number,
+    selectors: Partial<Record<typeof SELECTOR_COLUMNS[number], SelectorFingerprint>>
+): number {
+    return db.transaction(() => {
+        const alreadySetUp = !!getComicByUrl(url)?.selector_image;
+        const comicId = insertComic(url, title, readingDirection, userId);
+        if (!alreadySetUp) updateComicSelectors(comicId, selectors);
+        return comicId;
+    })();
 }
 
 export function getComic(id: number): Comic | null {

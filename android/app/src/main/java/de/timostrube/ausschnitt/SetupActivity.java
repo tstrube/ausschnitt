@@ -3,6 +3,7 @@ package de.timostrube.ausschnitt;
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Bundle;
 import android.text.InputType;
 import android.util.TypedValue;
@@ -21,7 +22,9 @@ import java.net.URL;
 /**
  * The app's entry point: opens the saved server right away; otherwise - or
  * from the icon's "Change server" shortcut - asks for its address first and
- * checks that it's an Ausschnitt server that lists this app.
+ * checks that it's an Ausschnitt server that lists this app. An
+ * ausschnitt:// link (a tap on an ntfy notification) opens that page of the
+ * saved server.
  */
 public class SetupActivity extends Activity {
     static final String ACTION_CHANGE_SERVER = "de.timostrube.ausschnitt.CHANGE_SERVER";
@@ -35,7 +38,7 @@ public class SetupActivity extends Activity {
         super.onCreate(savedInstanceState);
         String saved = Server.get(this);
         if (saved != null && !ACTION_CHANGE_SERVER.equals(getIntent().getAction())) {
-            open();
+            open(pageOf(saved, getIntent().getData()));
             return;
         }
         buildForm(saved);
@@ -44,9 +47,24 @@ public class SetupActivity extends Activity {
     // As a new task, like a launcher icon starts it: otherwise LauncherActivity
     // restarts itself in one, counts its first instance as a running app and
     // closes both without opening the browser.
-    private void open() {
-        startActivity(new Intent(this, TwaActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    private void open(Uri page) {
+        Intent intent = new Intent(this, TwaActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        if (page != null) intent.setData(page);
+        startActivity(intent);
         finish();
+    }
+
+    /**
+     * The https page an ausschnitt:// link names, or null for none - and for
+     * one on another server, so a link from elsewhere can't open other sites
+     * in the app.
+     */
+    static Uri pageOf(String origin, Uri link) {
+        if (link == null || !"ausschnitt".equals(link.getScheme())) return null;
+        String page = "https" + link.toString().substring("ausschnitt".length());
+        String pageOrigin = Server.parse(page);
+        if (pageOrigin == null || !pageOrigin.equals(origin)) return null;
+        return Uri.parse(page);
     }
 
     private void buildForm(String saved) {
@@ -116,7 +134,7 @@ public class SetupActivity extends Activity {
                     return;
                 }
                 Server.set(this, origin);
-                open();
+                open(null);
             });
         }).start();
     }

@@ -42,6 +42,17 @@ export interface NtfyMessage {
     message: string;
     /** Opened when the notification is tapped. */
     click: string;
+    /** Buttons under the notification, each opening an address. */
+    actions?: { action: 'view'; label: string; url: string }[];
+}
+
+// The same address for the Android app (android/), which handles
+// ausschnitt:// links and opens them as https - a web address would open
+// the browser, as the app can't claim each server's own domain.
+export function androidAppLink(url: string): string {
+    const app = new URL(url);
+    app.searchParams.set('app', 'android');
+    return app.href.replace(/^https:/, 'ausschnitt:');
 }
 
 const NTFY_TIMEOUT_MS = 10_000;

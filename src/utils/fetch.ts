@@ -47,7 +47,7 @@ export async function resolveNavUrl(comic: Comic, direction: Direction, lastPage
 
     // Nav links are almost always relative (e.g. "?comic=1234") - resolve
     // against the page they were found on so it's a fetchable absolute URL.
-    const resolved = new URL(navUrl, lastPage.original_url);
+    const resolved = pageUrl(navUrl, lastPage.original_url);
 
     // A mismatched selector (e.g. matching a "friends" link in the footer
     // instead of the real nav) can point off-site, and every later step
@@ -232,7 +232,15 @@ function findBackUrl(comic: Comic, document: Document, documentUrl: string): str
     if (!comic.selector_back) return null;
     const backEl = matchElementByFingerprint(comic.selector_back, document);
     const backHref = backEl ? resolveHref(backEl) : null;
-    return backHref ? new URL(backHref, documentUrl).href : null;
+    return backHref ? pageUrl(backHref, documentUrl).href : null;
+}
+
+// A link's page, without its #fragment: the server gets the same page for
+// "…/p10/#comments" as for "…/p10/", so it must be stored as that one page.
+function pageUrl(href: string, base: string): URL {
+    const url = new URL(href, base);
+    url.hash = '';
+    return url;
 }
 
 /**

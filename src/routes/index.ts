@@ -17,6 +17,9 @@ const ANDROID_APP_URL = 'https://github.com/tstrube/ausschnitt/releases/download
 
 
 router.get('/', (req: Request, res: Response) => {
+    // The Android app opens the server with ?app=android (android/'s
+    // TwaActivity): from then on, a tap on an ntfy notification opens the app.
+    if (req.query.app === 'android' && req.user!.ntfy && !req.user!.ntfy.androidApp) db.setUserNtfyAndroidApp(req.user!.id);
     const comics = db.getComicsForUser(req.user!.id);
     const withNewPages = db.getComicIdsWithNewPages(req.user!.id);
     res.render('index', { comics, withNewPages, newComicIds: [...withNewPages].sort((a, b) => a - b).join(',') });
@@ -102,7 +105,13 @@ router.post('/settings/ntfy', async (req: Request, res: Response) => {
     const token = typeof req.body.ntfy_token === 'string' && req.body.ntfy_token.trim()
         ? req.body.ntfy_token.trim()
         : req.user!.ntfy?.token ?? null;
-    db.setUserNtfy(req.user!.id, { url, token, origin: req.get('origin') || `${req.protocol}://${req.get('host')}` });
+    db.setUserNtfy(req.user!.id, {
+        url,
+        token,
+        origin: req.get('origin') || `${req.protocol}://${req.get('host')}`,
+        // Saved inside the Android app (js/androidApp.js fills it in).
+        androidApp: req.body.android_app === '1'
+    });
     res.redirect('/settings');
 });
 

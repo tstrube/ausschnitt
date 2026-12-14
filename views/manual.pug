@@ -42,6 +42,9 @@ block content
         you what to click next - in order: the #[strong comic image], then
         the #[strong Next], #[strong Back], #[strong First], and
         #[strong Latest] page links/buttons.
+        The comic is only added once you've clicked the last one - if you
+        leave before that, for example to fix a mistyped address, nothing is
+        saved and you can simply start again.
     p.
         Each click is recorded as a small "fingerprint" (tag, class, position
         in the page) rather than a fixed link, so navigation keeps working
@@ -245,6 +248,7 @@ block content
     ul
         li #[strong iPhone/iPad (Safari)]: tap the Share button, then #[strong Add to Home Screen].
         li #[strong Android (Chrome)]: open the ⋮ menu, then #[strong Install app] (or #[strong Add to Home screen]).
+        li #[strong Android, other browsers (Brave, Firefox, ...)]: these put their own logo on the icon. For a clean icon, get the Ausschnitt app: #[strong Settings] → #[strong Download] at the bottom (shown on Android only). The first time, it asks for your server's address. To switch servers later, press and hold its icon and pick #[strong Change server].
     p.
         The app still needs your Ausschnitt server - it's the same site, just
         without the browser around it. If the server can't be reached, you'll
@@ -270,6 +274,11 @@ block content
         iPhone or iPad, add Ausschnitt to your Home Screen first (see above)
         and turn them on from the installed app - Safari itself doesn't
         offer them.
+    p.
+        In the Ausschnitt Android app, notifications from the browser only
+        work if your server can be reached from the internet. If you only
+        use it at home or through a VPN, #[strong Turn on] says they're
+        blocked - use ntfy (below) instead.
     h3.h5 Without Google or Apple: ntfy
     p.
         A browser's notifications always pass through its maker's push
@@ -282,5 +291,6 @@ block content
     ul
         li Install the ntfy app (on Android also from F-Droid) and subscribe to a topic - on ntfy.sh, pick a #[strong long, random name]: anyone who knows it can read and send to it. Your own server can require an access token instead.
         li In #[strong Settings] → #[strong ntfy], enter the topic's address as the app shows it (#[code https://ntfy.sh/your-topic]) and, if your server needs one, its access token, then #[strong Save] and #[strong Send test].
-        li Tapping one opens the comic in your browser, exactly like a browser notification would. Both can be on at the same time; the schedule and the other settings apply to both.
+        li Tapping one opens the comic, exactly like a browser notification would. Both can be on at the same time; the schedule and the other settings apply to both.
+        li #[strong With the Ausschnitt Android app]: once you've opened the app, tapping an ntfy notification opens the comic in the app rather than the browser. Each notification also has an #[strong Open in browser] button, for your other devices. To go back to the browser, save your ntfy topic once more from the browser.
         li An ntfy server on your local network can only be set by an admin - other accounts can use public addresses.

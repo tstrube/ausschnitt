@@ -44,9 +44,13 @@ router.post('/', async (req: Request, res: Response) => {
     const readingDirection = req.body.reading_direction === 'rtl' ? 'rtl' : 'ltr';
 
     const url = await resolveUrlScheme(rawUrl);
-    const existing = db.getComicByUrl(url);
-    const comicId = db.insertComic(url, title, readingDirection, req.user!.id);
     // Already set up by another account (shared cache, same URL) - no need
     // to redo Select Elements.
-    res.redirect(existing?.selector_image ? `/reader/${comicId}` : `/select/${comicId}`);
+    if (db.getComicByUrl(url)?.selector_image) {
+        res.redirect(`/reader/${db.insertComic(url, title, readingDirection, req.user!.id)}`);
+        return;
+    }
+    // Nothing is stored until every element is selected (routes/select.ts),
+    // so going back to fix the address leaves no half-added comic behind.
+    res.redirect(`/select?${new URLSearchParams({ url, title, reading_direction: readingDirection })}`);
 });
