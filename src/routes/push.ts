@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express';
 import * as db from '../db';
-import { getVapidPublicKey, sendTestNotification } from '../newPageNotifier';
+import { getVapidPublicKey, sendTestPush } from '../newPageNotifier';
 
 // Device opt-in for new-page notifications - used by public/js/notifications.js.
 export const router = Router();
@@ -41,6 +41,8 @@ router.post('/received', (req: Request, res: Response) => {
     res.json({ ok: true });
 });
 
+// A test to this device alone (its subscription's endpoint).
 router.post('/test', async (req: Request, res: Response) => {
-    res.json(await sendTestNotification(req.user!.id));
+    const endpoint = req.body?.endpoint;
+    res.json({ sent: typeof endpoint === 'string' && await sendTestPush(req.user!.id, endpoint) });
 });

@@ -623,8 +623,14 @@ function bubbleShare(r: Raster, band: Band, columns: boolean, from: number, to: 
 const FRAME_SEARCH_PX = 4;
 const FRAME_LINE_FRACTION = 0.6;
 const FRAME_CONTRAST = 120;
+// With `strokes`, each frame must also end within FRAME_STROKE_PX - a line
+// no longer mostly (FRAME_LINE_FRACTION) its color (FRAME_STROKE_TOLERANCE)
+// follows: a drawn line with the panel's art behind it, not the edge of a
+// dark area that goes on (the sides of a light strip in the artwork).
+const FRAME_STROKE_PX = 8;
+const FRAME_STROKE_TOLERANCE = 48;
 
-function isFramed(r: Raster, band: Band, columns: boolean, from: number, to: number, colors: RGB[]): boolean {
+function isFramed(r: Raster, band: Band, columns: boolean, from: number, to: number, colors: RGB[], strokes = false): boolean {
     const limit = columns ? r.width : r.height;
     const frameLine = (pos: number) => {
         let dark = 0;
@@ -637,11 +643,38 @@ function isFramed(r: Raster, band: Band, columns: boolean, from: number, to: num
         }
         return counted > 0 && dark >= counted * FRAME_LINE_FRACTION;
     };
+    const ends = (pos: number, dir: number) => {
+        let red = 0, green = 0, blue = 0, count = 0;
+        for (let i = from; i < to; i++) {
+            const p = linePixel(r, columns, pos, i);
+            if (r.bubbleMask[p] || colors.some(c => distanceAt(r, p, c) < FRAME_CONTRAST)) continue;
+            const c = pixelAt(r, p);
+            red += c.r;
+            green += c.g;
+            blue += c.b;
+            count++;
+        }
+        const frame = { r: red / count, g: green / count, b: blue / count };
+        for (let j = 1; j <= FRAME_STROKE_PX; j++) {
+            const next = pos + dir * j;
+            if (next < 0 || next >= limit) return false;
+            let same = 0;
+            let counted = 0;
+            for (let i = from; i < to; i++) {
+                const p = linePixel(r, columns, next, i);
+                if (r.bubbleMask[p]) continue;
+                counted++;
+                if (colorDistance(pixelAt(r, p), frame) <= FRAME_STROKE_TOLERANCE) same++;
+            }
+            if (same < counted * FRAME_LINE_FRACTION) return true;
+        }
+        return false;
+    };
     const side = (startPos: number, dir: number) => {
         for (let k = 0; k < FRAME_SEARCH_PX; k++) {
             const pos = startPos + dir * k;
             if (pos < 0 || pos >= limit) return false;
-            if (frameLine(pos)) return true;
+            if (frameLine(pos)) return !strokes || ends(pos, dir);
         }
         return false;
     };
@@ -830,7 +863,9 @@ function alignTree(r: Raster, root: Node, colors: RGB[]): void {
 // usual width (the median) beside the edge, and the rest of the band is the
 // frameless panel's background. A band less than THIN_GUTTER_SHARE of that
 // usual width is no gutter either - a light strip in the art, like a door
-// frame - and joined too.
+// frame - and joined too, unless drawn panel frames line it on both sides
+// (isFramed, as strokes): framed panels may sit closer together in one spot
+// of a page.
 const THIN_GUTTER_SHARE = 0.5;
 
 // With `width` null, only the joins.
@@ -845,7 +880,9 @@ function alignGutters(r: Raster, node: Node, colors: RGB[], width: number | null
         const tolerance = gutterNoise(r, g, split.columns, node.box, colors);
         const beforeEdge = hasEdge(r, before.box, split.columns, g.from - 1, -1, colors, tolerance);
         const afterEdge = hasEdge(r, after.box, split.columns, g.to, 1, colors, tolerance);
-        const thin = width !== null && g.to - g.from < width * THIN_GUTTER_SHARE;
+        const thin = width !== null && g.to - g.from < width * THIN_GUTTER_SHARE
+            && !isFramed(r, g, split.columns, split.columns ? node.box.top : node.box.left,
+                split.columns ? node.box.top + node.box.height : node.box.left + node.box.width, colors, true);
         if ((thin || (!beforeEdge && !afterEdge)) && !before.split && !after.split) {
             const b = before.box;
             const a = after.box;
@@ -1103,7 +1140,9 @@ function onImageEdge(r: Raster, e: Edges, side: Side): boolean {
 // A speech bubble is a closed area of light color (its inside) holding
 // lettering - at least BUBBLE_MIN_LETTERS enclosed darker islands, each at
 // most BUBBLE_MAX_LETTER and together at least BUBBLE_MIN_LETTERING of
-// its area - at least BUBBLE_MIN_WIDTH_PX x BUBBLE_MIN_HEIGHT_PX, at most
+// its area, the typical one (the median) at least BUBBLE_MIN_LETTER_PX
+// tall: legible letters, not the specks of a screentone, whose dots on a
+// white ground enclose just as many small islands - at least BUBBLE_MIN_WIDTH_PX x BUBBLE_MIN_HEIGHT_PX, at most
 // BUBBLE_MAX_AREA of the page, and closed - except where the image edge
 // cuts it off (one edge, along part of its side; a gutter or an open
 // background spreads further). Its shape is the inside
@@ -1118,6 +1157,7 @@ const BUBBLE_MAX_AREA = 0.05;
 const BUBBLE_MIN_LETTERING = 0.02;
 const BUBBLE_MIN_LETTERS = 8;
 const BUBBLE_MAX_LETTER = 0.03;
+const BUBBLE_MIN_LETTER_PX = 6;
 const BUBBLE_MARGIN_PX = 6;
 // The outline itself: this close to the shape. Further out in the margin,
 // pixels belong to whatever the bubble overlaps.
@@ -1211,10 +1251,13 @@ function findBubbles(r: Raster): void {
         // and mouth are few.
         let lettering = 0;
         let letters = 0;
+        const heights: number[] = [];
         const seen = new Uint8Array(w * h);
         for (let i = 0; i < w * h; i++) {
             if (outside[i] || inside[i] || seen[i]) continue;
             let size = 0;
+            let islandTop = h;
+            let islandBottom = -1;
             const island = [i];
             seen[i] = 1;
             while (island.length) {
@@ -1222,14 +1265,19 @@ function findBubbles(r: Raster): void {
                 size++;
                 const x = j % w;
                 const y = (j / w) | 0;
+                if (y < islandTop) islandTop = y;
+                if (y > islandBottom) islandBottom = y;
                 for (const n of [x > 0 ? j - 1 : -1, x < w - 1 ? j + 1 : -1, y > 0 ? j - w : -1, y < h - 1 ? j + w : -1]) {
                     if (n >= 0 && !seen[n] && !outside[n] && !inside[n]) { seen[n] = 1; island.push(n); }
                 }
             }
             lettering += size;
             if (size <= area * BUBBLE_MAX_LETTER) letters++;
+            heights.push(islandBottom - islandTop + 1);
         }
         if (lettering < area * BUBBLE_MIN_LETTERING || letters < BUBBLE_MIN_LETTERS) continue;
+        heights.sort((a, b) => a - b);
+        if (heights[heights.length >> 1] < BUBBLE_MIN_LETTER_PX) continue;
 
         const m = BUBBLE_MARGIN_PX;
         const box: Box = { left: Math.max(0, left - m), top: Math.max(0, top - m), width: 0, height: 0 };

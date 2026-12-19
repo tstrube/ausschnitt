@@ -8,6 +8,7 @@ import { PAGE_SIZE, parsePageParam } from '../utils/pagination';
 import { ReaderCache } from '../readerCache';
 import { applyReadingDirection } from '../utils/fetch';
 import { isAllowedNtfyUrl, parseNtfyUrl } from '../utils/ntfy';
+import { sendTestNtfy } from '../newPageNotifier';
 import { Schedule, WEEKDAYS, describeSchedule, parseDays, parseTime, serverTimeZone } from '../utils/schedule';
 
 export const router = Router();
@@ -110,9 +111,23 @@ router.post('/settings/ntfy', async (req: Request, res: Response) => {
         token,
         origin: req.get('origin') || `${req.protocol}://${req.get('host')}`,
         // Saved inside the Android app (js/androidApp.js fills it in).
-        androidApp: req.body.android_app === '1'
+        androidApp: req.body.android_app === '1',
+        // Saving a topic is wanting its notifications.
+        enabled: true
     });
     res.redirect('/settings');
+});
+
+// On/off for the saved topic; off keeps it, so turning it back on needs no
+// retyping.
+router.post('/settings/ntfy/enabled', (req: Request, res: Response) => {
+    if (req.user!.ntfy) db.setUserNtfyEnabled(req.user!.id, req.body.enabled === '1');
+    res.redirect('/settings');
+});
+
+// A test to the topic alone - even while it's off, so it can be tried first.
+router.post('/settings/ntfy/test', async (req: Request, res: Response) => {
+    res.json({ sent: await sendTestNtfy(req.user!.id) });
 });
 
 router.post('/settings/notify-combine', (req: Request, res: Response) => {

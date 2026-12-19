@@ -115,6 +115,8 @@ function initDb(): void {
             -- set: a tap on an ntfy notification opens the app (1) rather
             -- than the browser (0).
             ntfy_android_app INTEGER NOT NULL DEFAULT 0,
+            -- ntfy turned on (1) or off (0) - off keeps the topic saved.
+            ntfy_enabled INTEGER NOT NULL DEFAULT 1,
             -- Several comics new in the same check: one notification for
             -- all of them (1) or one each (0).
             notify_combine INTEGER NOT NULL DEFAULT 1
@@ -229,6 +231,8 @@ export interface NtfySettings {
     origin: string;
     /** A tap opens the Android app rather than the browser. */
     androidApp: boolean;
+    /** Notifications go to the topic; off keeps it saved. */
+    enabled: boolean;
 }
 
 export type NotificationTarget = 'resume' | 'latest' | 'new';
@@ -250,6 +254,7 @@ interface UserRow {
     ntfy_token: string | null;
     ntfy_origin: string | null;
     ntfy_android_app: number;
+    ntfy_enabled: number;
     notify_combine: number;
 }
 
@@ -262,7 +267,7 @@ function mapUserRow(row: UserRow): User {
         has_seen_intro: !!row.has_seen_intro,
         notification_target: parseNotificationTarget(row.notification_target) ?? 'new',
         notify_schedule: { days: parseDays(row.notify_days), time: parseTime(row.notify_time) ?? DEFAULT_NOTIFY_TIME },
-        ntfy: row.ntfy_url && row.ntfy_origin ? { url: row.ntfy_url, token: row.ntfy_token, origin: row.ntfy_origin, androidApp: row.ntfy_android_app === 1 } : null,
+        ntfy: row.ntfy_url && row.ntfy_origin ? { url: row.ntfy_url, token: row.ntfy_token, origin: row.ntfy_origin, androidApp: row.ntfy_android_app === 1, enabled: row.ntfy_enabled !== 0 } : null,
         notify_combine: row.notify_combine !== 0
     };
 }
@@ -272,8 +277,12 @@ export function setUserNotifyCombine(id: number, combine: boolean): void {
 }
 
 export function setUserNtfy(id: number, ntfy: NtfySettings | null): void {
-    db.prepare(`UPDATE users SET ntfy_url = ?, ntfy_token = ?, ntfy_origin = ?, ntfy_android_app = ? WHERE id = ?`)
-        .run(ntfy?.url ?? null, ntfy?.token ?? null, ntfy?.origin ?? null, ntfy?.androidApp ? 1 : 0, id);
+    db.prepare(`UPDATE users SET ntfy_url = ?, ntfy_token = ?, ntfy_origin = ?, ntfy_android_app = ?, ntfy_enabled = ? WHERE id = ?`)
+        .run(ntfy?.url ?? null, ntfy?.token ?? null, ntfy?.origin ?? null, ntfy?.androidApp ? 1 : 0, ntfy?.enabled === false ? 0 : 1, id);
+}
+
+export function setUserNtfyEnabled(id: number, enabled: boolean): void {
+    db.prepare(`UPDATE users SET ntfy_enabled = ? WHERE id = ?`).run(enabled ? 1 : 0, id);
 }
 
 export function setUserNtfyAndroidApp(id: number): void {
@@ -1061,7 +1070,7 @@ export function getPushSubscriptionsForUser(userId: number): PushSubscriptionRow
 
 // Every (account, comic) a scheduled new-page check could be due for: the
 // account hasn't muted the comic AND has a device with notifications turned
-// on or an ntfy topic, and the comic can be crawled. With nobody opted in, the checker never
+// on or an ntfy topic that's on, and the comic can be crawled. With nobody opted in, the checker never
 // contacts any comic site.
 export interface ScheduledCheck {
     user_id: number;
@@ -1083,7 +1092,7 @@ export function getScheduledChecks(): ScheduledCheck[] {
         JOIN users ON users.id = comic_subscriptions.user_id
         WHERE comic_subscriptions.notify_new_pages = 1
           AND comics.selector_image IS NOT NULL AND comics.selector_latest IS NOT NULL
-          AND (users.ntfy_url IS NOT NULL
+          AND ((users.ntfy_url IS NOT NULL AND users.ntfy_enabled = 1)
                OR EXISTS (SELECT 1 FROM push_subscriptions WHERE push_subscriptions.user_id = comic_subscriptions.user_id))
     `).all() as (ComicRow & {
         latest_signature: string | null; latest_checked_at: number | null;

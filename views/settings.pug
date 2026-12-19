@@ -26,20 +26,39 @@ block content
 
     .settings-group-title Notifications
     .list-group
+        //- The browser's own push (Google/Apple/Mozilla), per device
+        //- (js/notifications.js).
         .list-group-item.settings-row
             .settings-label
-                | 🔔 New-page notifications
+                | 🔔 Browser notifications
                 //- Holds a line from the start: notifications.js fills it in after
                 //- the page is shown, and the rows below mustn't move then.
                 span#notifyStatus.settings-hint &nbsp;
             .d-flex.flex-wrap.justify-content-end.gap-1.settings-value
-                button#notifyTest.btn.btn-sm.btn-outline-secondary(type='button' hidden data-ntfy=user.ntfy ? 'on' : false) Send test
+                button#notifyTest.btn.btn-sm.btn-outline-secondary(type='button' hidden) Send test
                 button#notifyToggle.btn.btn-sm.btn-outline-secondary(type='button' hidden)
-        //- An alternative to the browser's own (Google/Apple/Mozilla) push:
-        //- the ntfy app, with ntfy.sh or a self-hosted server.
+        //- The alternative without Google or Apple: the ntfy app, with ntfy.sh
+        //- or a self-hosted server - for the account, on every device with
+        //- the topic.
+        .list-group-item.settings-row
+            .settings-label
+                | 📨 ntfy notifications
+                span.settings-hint
+                    if !user.ntfy
+                        | Off · set a topic below
+                    else if user.ntfy.enabled
+                        | On · in the ntfy app, on every device subscribed to your topic
+                    else
+                        | Off · your topic stays saved
+            if user.ntfy
+                .d-flex.flex-wrap.justify-content-end.gap-1.settings-value
+                    button#ntfyTest.btn.btn-sm.btn-outline-secondary(type='button') Send test
+                    form(method='POST' action='/settings/ntfy/enabled')
+                        input(type='hidden' name='enabled' value=user.ntfy.enabled ? '0' : '1')
+                        button.btn.btn-sm.btn-outline-secondary(type='submit')= user.ntfy.enabled ? 'Turn off' : 'Turn on'
         form.list-group-item.settings-row.settings-row-stacked(method='POST' action='/settings/ntfy')
-            label.settings-label(for='ntfy-url') ntfy - without Google or Apple
-                span.settings-hint #{user.ntfy ? 'On' : 'Off'} · notifications in the ntfy app, from ntfy.sh or your own server. Use a long, random topic name - anyone who knows it can read it.
+            label.settings-label(for='ntfy-url') ntfy topic
+                span.settings-hint From ntfy.sh or your own server, as the ntfy app shows it. Use a long, random topic name - anyone who knows it can read it.
             if ntfyError
                 span.text-danger.small= ntfyError
             .d-flex.flex-wrap.gap-2

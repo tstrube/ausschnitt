@@ -1,29 +1,47 @@
-// Settings page's "New-page notifications" control: turns Web Push on/off for
-// this device and keeps the server's copy of the subscription current.
+// Settings page's notification rows: "Browser notifications" turns Web Push
+// on/off for this device and keeps the server's copy of the subscription
+// current; each row's "Send test" tests that one alone.
 (() => {
     const toggleBtn = document.getElementById('notifyToggle');
     const testBtn = document.getElementById('notifyTest');
     const status = document.getElementById('notifyStatus');
     if (!toggleBtn) return;
-    // An ntfy topic is set (settings.pug): "Send test" works for it even
-    // where this browser can't do push itself.
-    const ntfyOn = testBtn.dataset.ntfy === 'on';
 
-    function unsupported(message) {
-        toggleBtn.hidden = true;
-        testBtn.hidden = !ntfyOn;
-        status.textContent = message;
+    function postJson(url, body) {
+        return fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body || {})
+        }).then(res => {
+            if (!res.ok) throw new Error(`Request failed: ${res.status}`);
+            return res.json();
+        });
     }
 
-    // Tests every way this account is notified (Web Push and ntfy).
-    testBtn.addEventListener('click', async () => {
+    async function sendTest(url, body, sentMessage, failedMessage) {
         try {
-            const result = await postJson('/push/test');
-            if (!result.sent) showToast('No notification could be sent.', { type: 'error' });
+            const result = await postJson(url, body);
+            if (result.sent) showToast(sentMessage, { duration: 3000 });
+            else showToast(failedMessage, { type: 'error' });
         } catch {
             showToast("Couldn't send a test notification.", { type: 'error' });
         }
-    });
+    }
+
+    const ntfyTestBtn = document.getElementById('ntfyTest');
+    if (ntfyTestBtn) {
+        ntfyTestBtn.addEventListener('click', () => sendTest('/settings/ntfy/test', null,
+            'Test sent to your ntfy topic.', 'The ntfy server didn’t take the test - check the topic and token.'));
+    }
+
+    function unsupported(message) {
+        toggleBtn.hidden = true;
+        testBtn.hidden = true;
+        status.textContent = message;
+    }
+
+    testBtn.addEventListener('click', () => sendTest('/push/test', { endpoint: subscription && subscription.endpoint },
+        'Test sent to this device.', 'The browser’s push service didn’t take the test - try turning notifications off and on.'));
 
     const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent)
         || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -39,17 +57,6 @@
             ? 'On iPhone/iPad, add Ausschnitt to your Home Screen first and turn them on from there.'
             : "This browser doesn't support them.");
         return;
-    }
-
-    function postJson(url, body) {
-        return fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body || {})
-        }).then(res => {
-            if (!res.ok) throw new Error(`Request failed: ${res.status}`);
-            return res.json();
-        });
     }
 
     function keyToBytes(base64Url) {
@@ -68,7 +75,7 @@
     function render() {
         toggleBtn.hidden = false;
         toggleBtn.textContent = subscription ? 'Turn off' : 'Turn on';
-        testBtn.hidden = !subscription && !ntfyOn;
+        testBtn.hidden = !subscription;
         status.textContent = subscription ? 'On for this device'
             : Notification.permission === 'denied' ? 'Blocked in this browser’s settings'
             : 'Off for this device';
@@ -120,7 +127,7 @@
             // Inside the Android app the browser asks the app instead of the user, but only
             // once Google's servers have confirmed, via /.well-known/assetlinks.json, that the
             // app belongs to this site. A server they can't reach is refused without a prompt.
-            return 'The browser didn’t allow notifications in the app ("' + permission + '"). It only does once Google’s servers have confirmed the app belongs to this site, which needs a server reachable from the internet. Otherwise use ntfy below. If the server is reachable, check that notifications are on for the Ausschnitt app in Android’s settings.';
+            return 'The browser didn’t allow notifications in the app ("' + permission + '"). It only does once Google’s servers have confirmed the app belongs to this site, which needs a server reachable from the internet. Otherwise use ntfy notifications below. If the server is reachable, check that notifications are on for the Ausschnitt app in Android’s settings.';
         }
         if (permission === 'denied') {
             return 'Notifications are blocked for this site - allow them in the browser’s site settings (Notifications), then try again.';

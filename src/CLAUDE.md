@@ -158,10 +158,13 @@
   saved inside it), `users.ntfy_android_app` makes the tap an
   `ausschnitt://` link the app opens (`androidAppLink`), with an "Open in
   browser" button for devices without it; saving the topic again outside
-  the app clears it. Checks
-  run for an account with either a device or a topic. Devices opt in on
-  `/settings` (`public/js/notifications.js`,
-  `routes/push.ts`); subscriptions answered 404/410 are pruned. The VAPID
+  the app clears it. `users.ntfy_enabled` turns the topic off without
+  forgetting it (`POST /settings/ntfy/enabled`; saving a topic turns it
+  on). Checks run for an account with either a device or a topic that's
+  on. Devices opt in on `/settings` (`public/js/notifications.js`,
+  `routes/push.ts`); each row's "Send test" tests only its own kind -
+  `POST /push/test` this device's subscription, `POST /settings/ntfy/test`
+  the topic, even while it's off; subscriptions answered 404/410 are pruned. The VAPID
   subject is the origin the device subscribed from. Testing: Playwright's
   Chromium can't subscribe (no push service) - insert a mock https
   endpoint into `push_subscriptions`, and test display via CDP

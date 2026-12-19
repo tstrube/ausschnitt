@@ -216,7 +216,7 @@ block content
     ul
         li #[strong Default reading mode] - Endless Scroll or Paged (panel-by-panel), for every comic that doesn't choose its own.
         li #[strong Endless scroll bottom bar] - show or hide the First ⏮ / Latest ⏭ bar in endless scroll.
-        li #[strong 🔔 New-page notifications], #[strong Check for new pages] and #[strong Tapping a notification opens] - see #[a(href='#notifications') New-page notifications].
+        li #[strong 🔔 Browser notifications], #[strong 📨 ntfy notifications], #[strong Check for new pages] and #[strong Tapping a notification opens] - see #[a(href='#notifications') New-page notifications].
         li #[strong Storage] - how much space your comics use and how much is left on the server, plus #[strong Clear all] (single account only, see #[a(href='#managing') Managing comics]).
     h3.h5 A comic's settings
     p.
@@ -261,8 +261,8 @@ block content
         Ausschnitt can check your comics for new pages in the background and
         send a notification to your phone or computer when one appears.
     ul
-        li Turn them on per device in #[strong Settings] (#[strong 🔔 New-page notifications] → #[strong Turn on]), then use #[strong Send test] to make sure they arrive.
-        li #[strong Check for new pages] in #[strong Settings] sets when your comics are checked: tap the weekdays, and set a time - the server's time, shown next to it. No day selected means never. Comics are only checked while at least one of your devices has notifications on.
+        li There are two kinds, each with its own row in #[strong Settings]: #[strong 🔔 Browser notifications] come from your browser and are turned on per device; #[strong 📨 ntfy notifications] come from the ntfy app (see below) and reach every device that follows your topic. Each row has its own #[strong Turn on]/#[strong Turn off] and #[strong Send test], which tests only that kind.
+        li #[strong Check for new pages] in #[strong Settings] sets when your comics are checked: tap the weekdays, and set a time - the server's time, shown next to it. No day selected means never. Comics are only checked while browser notifications are on for at least one of your devices, or ntfy notifications are on.
         li Each comic can have its own schedule: #[strong Check for new pages] → #[strong Own schedule] in that comic's #[strong Settings] - for a comic that updates on Mondays and Thursdays, say.
         li Mute a single comic with #[strong Notify me about new pages] in that comic's #[strong Settings].
         li Comics with new pages you haven't opened yet show #[strong New ›] in your comic list - it opens them the way tapping their notification would. It goes once one of the new pages has been on screen - just opening the comic at an older page keeps it.
@@ -278,7 +278,7 @@ block content
         In the Ausschnitt Android app, notifications from the browser only
         work if your server can be reached from the internet. If you only
         use it at home or through a VPN, #[strong Turn on] says they're
-        blocked - use ntfy (below) instead.
+        blocked - use ntfy notifications (below) instead.
     h3.h5 Without Google or Apple: ntfy
     p.
         A browser's notifications always pass through its maker's push
@@ -290,7 +290,8 @@ block content
         yourself - and shows what Ausschnitt sends there.
     ul
         li Install the ntfy app (on Android also from F-Droid) and subscribe to a topic - on ntfy.sh, pick a #[strong long, random name]: anyone who knows it can read and send to it. Your own server can require an access token instead.
-        li In #[strong Settings] → #[strong ntfy], enter the topic's address as the app shows it (#[code https://ntfy.sh/your-topic]) and, if your server needs one, its access token, then #[strong Save] and #[strong Send test].
+        li In #[strong Settings] → #[strong ntfy topic], enter the topic's address as the app shows it (#[code https://ntfy.sh/your-topic]) and, if your server needs one, its access token, then #[strong Save]. Saving turns ntfy notifications on - check with #[strong Send test] in the #[strong 📨 ntfy notifications] row.
+        li #[strong Turn off] there pauses them and keeps your topic, so #[strong Turn on] brings them back without retyping it. To remove the topic, empty the address and #[strong Save].
         li Tapping one opens the comic, exactly like a browser notification would. Both can be on at the same time; the schedule and the other settings apply to both.
         li #[strong With the Ausschnitt Android app]: once you've opened the app, tapping an ntfy notification opens the comic in the app rather than the browser. Each notification also has an #[strong Open in browser] button, for your other devices. To go back to the browser, save your ntfy topic once more from the browser.
         li An ntfy server on your local network can only be set by an admin - other accounts can use public addresses.

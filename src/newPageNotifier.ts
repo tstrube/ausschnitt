@@ -65,40 +65,49 @@ export interface PushPayload {
 }
 
 // Sends to every device this user enabled notifications on, and to their
-// ntfy topic if they set one. Subscriptions the push service reports as
-// gone (the user revoked permission, cleared site data, uninstalled the
-// app) are dropped.
+// ntfy topic if it's on.
 async function sendToUser(userId: number, payload: PushPayload): Promise<{ sent: number; failed: number }> {
-    const { publicKey, privateKey } = vapidKeys();
     let sent = 0;
     let failed = 0;
     for (const sub of db.getPushSubscriptionsForUser(userId)) {
-        try {
-            await webpush.sendNotification(
-                { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
-                JSON.stringify(payload),
-                // No Web Push topic: Apple rejects some (BadWebPushTopic - a
-                // topic must be valid base64url, "new-pages" isn't), and
-                // every notification stands on its own anyway (public/sw.js).
-                { vapidDetails: { subject: sub.origin, publicKey, privateKey }, TTL: 24 * 60 * 60 }
-            );
-            sent++;
-        } catch (err) {
-            failed++;
-            const status = (err as { statusCode?: number }).statusCode;
-            if (status === 404 || status === 410) {
-                db.deletePushSubscription(userId, sub.endpoint);
-            } else {
-                console.error(`Push to user ${userId} failed:`, err);
-            }
-        }
+        if (await sendToDevice(userId, sub, payload)) sent++;
+        else failed++;
     }
-    if (await sendToNtfy(userId, payload)) sent++;
-    else if (db.getUserById(userId)?.ntfy) failed++;
+    if (db.getUserById(userId)?.ntfy?.enabled) {
+        if (await sendToNtfy(userId, payload)) sent++;
+        else failed++;
+    }
     return { sent, failed };
 }
 
-// Whether it went out - false without an ntfy topic too.
+// Whether it went out. A subscription the push service reports as gone (the
+// user revoked permission, cleared site data, uninstalled the app) is
+// dropped.
+async function sendToDevice(userId: number, sub: db.PushSubscriptionRow, payload: PushPayload): Promise<boolean> {
+    const { publicKey, privateKey } = vapidKeys();
+    try {
+        await webpush.sendNotification(
+            { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+            JSON.stringify(payload),
+            // No Web Push topic: Apple rejects some (BadWebPushTopic - a
+            // topic must be valid base64url, "new-pages" isn't), and
+            // every notification stands on its own anyway (public/sw.js).
+            { vapidDetails: { subject: sub.origin, publicKey, privateKey }, TTL: 24 * 60 * 60 }
+        );
+        return true;
+    } catch (err) {
+        const status = (err as { statusCode?: number }).statusCode;
+        if (status === 404 || status === 410) {
+            db.deletePushSubscription(userId, sub.endpoint);
+        } else {
+            console.error(`Push to user ${userId} failed:`, err);
+        }
+        return false;
+    }
+}
+
+// Whether it went out - false without an ntfy topic too. Sends whether
+// the topic is on or off: callers decide that.
 async function sendToNtfy(userId: number, payload: PushPayload): Promise<boolean> {
     const user = db.getUserById(userId);
     const topic = user?.ntfy && parseNtfyUrl(user.ntfy.url);
@@ -132,9 +141,20 @@ function openParams(comicId: number, direction: string | undefined): URLSearchPa
     return params;
 }
 
-export function sendTestNotification(userId: number): Promise<{ sent: number; failed: number }> {
+function testPayload(userId: number, body: string): PushPayload {
     // With the current count, so the test shows the app icon's badge too.
-    return sendToUser(userId, { title: 'Ausschnitt', body: 'Notifications are working.', badge: db.getComicIdsWithNewPages(userId).size });
+    return { title: 'Ausschnitt', body, badge: db.getComicIdsWithNewPages(userId).size };
+}
+
+// "Send test" for one device's browser notifications (settings page).
+export async function sendTestPush(userId: number, endpoint: string): Promise<boolean> {
+    const sub = db.getPushSubscriptionsForUser(userId).find(s => s.endpoint === endpoint);
+    return !!sub && sendToDevice(userId, sub, testPayload(userId, 'Browser notifications are working on this device.'));
+}
+
+// "Send test" for the account's ntfy topic.
+export function sendTestNtfy(userId: number): Promise<boolean> {
+    return sendToNtfy(userId, testPayload(userId, 'ntfy notifications are working.'));
 }
 
 async function latestSignature(comic: Comic): Promise<{ signature: string; latestUrl: string } | null> {

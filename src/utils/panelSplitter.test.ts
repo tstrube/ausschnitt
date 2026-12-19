@@ -968,3 +968,52 @@ test('lines of text on a white panel stay one panel', () => {
     const boxes = detectPanelBoxes(buffer, width, height, 3);
     assert.equal(boxes.length, 3, JSON.stringify(boxes.map(b => [b.left, b.top, b.width, b.height])));
 });
+
+// Black 3px frames on white, 16px gutters: a full-width panel on top, then a
+// left column of two panels only 6px apart, as framed panels sometimes are
+// in one spot of a page, beside a tall right panel. Across that height the
+// right panel shows a screentone - a fine grid of 1px black dots on white -
+// and below it a figure.
+function closeFramedPanels(): Buffer {
+    const width = 400, height = 700;
+    const data = Buffer.alloc(width * height * 3, 255);
+    const panel = (x0: number, y0: number, x1: number, y1: number, v: number) => {
+        fillRGB(data, width, x0, y0, x1, y1, [0, 0, 0]);
+        fillRGB(data, width, x0 + 3, y0 + 3, x1 - 3, y1 - 3, [v, v, v]);
+    };
+    panel(20, 20, 380, 150, 100);
+    panel(20, 166, 192, 386, 120);
+    panel(20, 392, 192, 680, 160);
+    panel(208, 166, 380, 680, 140);
+    fillRGB(data, width, 211, 350, 377, 430, [255, 255, 255]);
+    for (let y = 351; y < 429; y += 2) {
+        for (let x = 212; x < 376; x += 2) fillRGB(data, width, x, y, x + 1, y + 1, [0, 0, 0]);
+    }
+    fillRGB(data, width, 260, 450, 330, 677, [40, 40, 40]);
+    return data;
+}
+
+test('a screentone is no speech bubble: the gutter beside it does not cut through it', () => {
+    const boxes = detectPanelBoxes(closeFramedPanels(), 400, 700, 3);
+    const right = boxes.filter(b => b.left > 200);
+    assert.deepEqual(right.map(b => [b.top, b.height]), [[167, 512]]);
+});
+
+test('framed panels closer together than the page\'s other gutters are still cut apart', () => {
+    const boxes = detectPanelBoxes(closeFramedPanels(), 400, 700, 3);
+    assert.deepEqual(boxes.map(b => [b.left, b.top, b.width, b.height]), [
+        [21, 21, 358, 128], [21, 167, 170, 218], [21, 393, 170, 286], [209, 167, 170, 512]
+    ]);
+});
+
+test('a light strip between two dark areas stays no gutter, framed or not', () => {
+    // As "a band much thinner...", but the strip's sides are dark areas
+    // that go on, not frame strokes: no gutter.
+    const width = 400, height = 580;
+    const buffer = Buffer.alloc(width * height * 3, 255);
+    fillRGB(buffer, width, 0, 20, 194, 280, [120, 160, 200]);
+    fillRGB(buffer, width, 206, 20, 330, 280, [0, 0, 0]);
+    fillRGB(buffer, width, 332, 20, 400, 280, [0, 0, 0]);
+    fillRGB(buffer, width, 0, 292, 400, 560, [150, 200, 150]);
+    assert.equal(detectPanelBoxes(buffer, width, height, 3).length, 3);
+});
