@@ -339,9 +339,36 @@ document.addEventListener('DOMContentLoaded', () => {
         img.style.aspectRatio = `${width} / ${height}`;
     }
 
+    // A panel image whose request failed (the server restarting, a
+    // dropped connection) would stay black until it's unloaded and loaded
+    // again by scrolling far away and back. It's asked for again by
+    // itself instead, waiting longer each time (RETRY_DELAYS_MS); a load
+    // starts the count over.
+    const RETRY_DELAYS_MS = [1000, 2000, 4000, 8000, 15000, 30000];
+
+    function retryFailedLoads(img) {
+        let tries = 0;
+        img.addEventListener('load', () => {
+            if (img.getAttribute('src') === img.dataset.src) tries = 0;
+        });
+        const retry = () => {
+            if (img.getAttribute('src') !== img.dataset.src || tries >= RETRY_DELAYS_MS.length) return;
+            setTimeout(() => {
+                // Unloaded meanwhile: coming back in range loads it anyway.
+                if (img.getAttribute('src') !== img.dataset.src) return;
+                img.src = BLANK_SRC;
+                img.src = img.dataset.src;
+            }, RETRY_DELAYS_MS[tries++]);
+        };
+        img.addEventListener('error', retry);
+        // Failed before it was observed: no error event is coming.
+        if (img.complete && !img.naturalWidth) retry();
+    }
+
     function observePanel(img) {
         if (!img) return;
         img.dataset.src = img.getAttribute('src');
+        retryFailedLoads(img);
         sizePanel(img);
         panelObserver.observe(img);
         unloadObserver.observe(img);

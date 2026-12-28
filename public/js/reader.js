@@ -14,6 +14,31 @@ document.addEventListener('DOMContentLoaded', () => {
     const saveBookmarkForm = document.getElementById('saveBookmarkForm');
     const bookmarkNameInput = document.getElementById('bookmarkNameInput');
 
+    // A panel whose request failed (the server restarting, a dropped
+    // connection) is asked for again by itself, waiting longer each time,
+    // instead of staying black until the next navigation. A new panel or a
+    // load starts the count over.
+    const RETRY_DELAYS_MS = [1000, 2000, 4000, 8000, 15000, 30000];
+    let retrySrc = null;
+    let retries = 0;
+    comicImage.addEventListener('load', () => { retries = 0; });
+    const retryLoad = () => {
+        const src = comicImage.getAttribute('src');
+        if (src !== retrySrc) {
+            retrySrc = src;
+            retries = 0;
+        }
+        if (retries >= RETRY_DELAYS_MS.length) return;
+        setTimeout(() => {
+            if (comicImage.getAttribute('src') !== src) return;
+            comicImage.removeAttribute('src');
+            comicImage.src = src;
+        }, RETRY_DELAYS_MS[retries++]);
+    };
+    comicImage.addEventListener('error', retryLoad);
+    // Failed before this script ran: no error event is coming.
+    if (comicImage.complete && !comicImage.naturalWidth && comicImage.getAttribute('src')) retryLoad();
+
     const directions = {
         firstBtn: 'first',
         backBtn: 'back',

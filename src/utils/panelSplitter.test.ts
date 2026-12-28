@@ -608,52 +608,6 @@ test('reading order: stacked panels are read as a column, left to right or right
     assert.deepEqual(sortReadingOrder(boxes, 'rtl'), [top, tallRight, upperLeft, lowerLeft]);
 });
 
-test('a gutter narrowed by a speech bubble still splits, lined up with the gutter beside it', () => {
-    // White page, four frameless panels, 12px gutters. The bottom-right
-    // panel's bubble reaches 9px up into the gutter above it, leaving 3px
-    // clear - too thin on its own, but in line with the left column's.
-    const width = 400, height = 580;
-    const buffer = Buffer.alloc(width * height * 3, 255);
-    fillRGB(buffer, width, 0, 20, 194, 280, [120, 160, 200]);
-    fillRGB(buffer, width, 206, 20, 400, 280, [200, 120, 120]);
-    fillRGB(buffer, width, 0, 292, 194, 560, [150, 200, 150]);
-    fillRGB(buffer, width, 206, 292, 400, 560, [150, 200, 230]);
-    fillRGB(buffer, width, 240, 283, 380, 340, [0, 0, 0]);
-    fillRGB(buffer, width, 242, 285, 378, 338, [255, 255, 255]);
-    for (let x = 250; x < 370; x += 6) fillRGB(buffer, width, x, 300, x + 3, 310, [0, 0, 0]);
-
-    const boxes = detectPanelBoxes(buffer, width, height, 3);
-    assert.equal(boxes.length, 4, JSON.stringify(boxes.map(b => [b.left, b.top, b.width, b.height])));
-    // The bubble stays whole in the bottom-right panel.
-    assert.ok(boxes[3].top <= 284, JSON.stringify([boxes[3].left, boxes[3].top]));
-});
-
-test('a speech bubble crossing a framed gutter still splits; its panel takes the bubble in, painted beside it', () => {
-    // Black-framed page, white 6px gutters. The bottom-left panel's bubble
-    // (outline, white inside, lettering) reaches up across the row gutter
-    // into the panel above.
-    const width = 400, height = 580;
-    const data = makeFramedPage(width, height, [
-        { x0: 0, y0: 20, x1: 197, y1: 280, v: 120 },
-        { x0: 203, y0: 20, x1: 400, y1: 280, v: 140 },
-        { x0: 0, y0: 286, x1: 197, y1: 560, v: 160 },
-        { x0: 203, y0: 286, x1: 400, y1: 560, v: 180 }
-    ]);
-    fillRGB(data, width, 40, 262, 160, 330, [0, 0, 0]);
-    fillRGB(data, width, 42, 264, 158, 328, [255, 255, 255]);
-    for (let x = 50; x < 150; x += 7) fillRGB(data, width, x, 290, x + 3, 300, [0, 0, 0]);
-
-    const boxes = detectPanelBoxes(data, width, height, 3);
-    assert.equal(boxes.length, 4);
-    const bottomLeft = boxes[2];
-    assert.ok(bottomLeft.top <= 262, JSON.stringify([bottomLeft.left, bottomLeft.top]));
-    assert.ok(bottomLeft.paint, 'the strip beside the bubble is painted');
-    // Beside the bubble, above the panel, the paint is the gutter's white.
-    const at = (5 + (270 - bottomLeft.top) * bottomLeft.width) * 3;
-    assert.deepEqual([...bottomLeft.paint!.rgb.subarray(at, at + 3)], [255, 255, 255]);
-    assert.equal(boxes[0].top + boxes[0].height <= 280, true);
-});
-
 test('a speech box on a white panel, a gap away from the figure, stays in that panel', () => {
     // White page, frameless panels, 12px gutters. The bottom-right panel's
     // background is the page's white: a figure on its left, and beside it,
@@ -822,10 +776,11 @@ test('a very tall page of stacked panels splits into them, not into a sliver at 
         Array.from({ length: 12 }, (_, k) => [0, 21 + k * 312, 400, 298]));
 });
 
-test('a speech bubble shared half and half across a gutter shows whole in both panels', () => {
+test('a speech bubble across a gutter keeps the panels on both sides together', () => {
     // Black-framed page, white 6px gutters, four panels. One bubble
     // (outline, white inside, lettering) sits across the gutter between the
-    // top two, about half in each.
+    // top two, about half in each: they stay one panel, uncut - a cut would
+    // halve the bubble, and copying it into both repeats it.
     const width = 400, height = 580;
     const data = makeFramedPage(width, height, [
         { x0: 0, y0: 20, x1: 197, y1: 280, v: 120 },
@@ -838,12 +793,9 @@ test('a speech bubble shared half and half across a gutter shows whole in both p
     for (let x = 150; x < 250; x += 7) fillRGB(data, width, x, 80, x + 3, 90, [0, 0, 0]);
 
     const boxes = detectPanelBoxes(data, width, height, 3);
-    assert.equal(boxes.length, 4);
-    assert.ok(boxes[0].left + boxes[0].width >= 260, JSON.stringify(boxes[0]));
-    assert.ok(boxes[1].left <= 140, JSON.stringify(boxes[1]));
-    assert.ok(boxes[0].paint && boxes[1].paint, 'both panels are painted beside the bubble');
+    assert.equal(boxes.length, 3, JSON.stringify(boxes.map(b => [b.left, b.top, b.width, b.height])));
+    assert.ok(boxes[0].left <= 140 && boxes[0].left + boxes[0].width >= 260, JSON.stringify(boxes[0]));
 });
-
 test('a light strip near a panel\'s edge with a speech bubble across it is no gutter', () => {
     // Black-framed page, white gutters, four panels. In the bottom-right
     // one a door frame - white, edged dark on both sides like a framed
@@ -865,29 +817,6 @@ test('a light strip near a panel\'s edge with a speech bubble across it is no gu
 
     const boxes = detectPanelBoxes(data, width, height, 3);
     assert.equal(boxes.length, 4, JSON.stringify(boxes.map(b => [b.left, b.top, b.width, b.height])));
-});
-
-test('a speech bubble cut off by the image edge still counts as one, across a gutter', () => {
-    // Black-framed page, white gutters, panels flush with the image's
-    // sides. The bottom-right panel's bubble runs out of the picture on the
-    // right (open there along part of its side) and up across the row
-    // gutter into the panel above.
-    const width = 400, height = 580;
-    const data = makeFramedPage(width, height, [
-        { x0: 0, y0: 20, x1: 197, y1: 280, v: 120 },
-        { x0: 203, y0: 20, x1: 400, y1: 280, v: 140 },
-        { x0: 0, y0: 286, x1: 197, y1: 560, v: 160 },
-        { x0: 203, y0: 286, x1: 400, y1: 560, v: 180 }
-    ]);
-    fillRGB(data, width, 290, 262, 400, 342, [0, 0, 0]);
-    fillRGB(data, width, 292, 264, 400, 340, [255, 255, 255]);
-    fillRGB(data, width, 397, 264, 400, 282, [0, 0, 0]);
-    fillRGB(data, width, 397, 322, 400, 340, [0, 0, 0]);
-    for (let x = 300; x < 390; x += 7) fillRGB(data, width, x, 296, x + 3, 306, [0, 0, 0]);
-
-    const boxes = detectPanelBoxes(data, width, height, 3);
-    assert.equal(boxes.length, 4, JSON.stringify(boxes.map(b => [b.left, b.top, b.width, b.height])));
-    assert.ok(boxes[3].top <= 262, JSON.stringify([boxes[3].left, boxes[3].top]));
 });
 
 test('near-white lines between a panel and its gutter are trimmed off, not left as a white strip', () => {

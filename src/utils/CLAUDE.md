@@ -6,7 +6,7 @@ these are the invariants a change must keep:
 
 - **Gutter-first.** A page is cut along its gutters, and its panels are
   exactly the cells between them - nothing is fitted to the artwork (a
-  cell only changes by the bubble and edge-line rules below). A gutter is
+  cell only changes by the edge-line rules below). A gutter is
   a band of 2+ lines straight across the area being cut, every line clean
   in one gutter color. The page is cut into rows, each row into columns,
   and so on, while every part is panel-sized (8% of the page, a very tall
@@ -49,19 +49,14 @@ these are the invariants a change must keep:
   background. A band under half that usual width isn't cut either, edges
   or not (`THIN_GUTTER_SHARE`) - a 2px door frame and a 2px gutter look
   the same, and the safe direction wins.
-- **Speech bubbles** (`findBubbles`: a closed light area holding many
-  small enclosed letters - or one the image edge cuts off, meeting one
-  edge along at most 75% of its side; the margin meets several) may cross a gutter: a band clean apart from a
-  bubble still counts when at most half of it lies under bubbles
-  (`bubbleShare`), drawn frame lines run along both sides (`isFramed`),
-  and it leaves room for a full panel on both sides (15% of the page,
-  `CROSSED_MIN_PART_FRACTION` - a light strip in the art a bubble
-  overlaps, like a door frame, often leaves only a sliver). The cell holding most of the bubble grows to take it in
-  whole - so does every cell holding at least 40% of it, so a bubble
-  shared across a gutter shows whole in both panels - and the rest of the
-  added strip is painted in the page's measured gutter color, the outline
-  redrawn toward it (`withBubbles`, `PanelCrop.paint`); painted panels are
-  saved as PNG.
+- **Speech bubbles never cross a gutter**: a bubble (or any art) across
+  a gap blocks it like any other content, and the panels on both sides
+  stay one. Bubbles are detected (`findBubbles`: a closed light area
+  holding many small enclosed letters of legible height - or one the image
+  edge cuts off, meeting one edge along at most 75% of its side) only so
+  that a part holding nothing but one isn't a panel (`onlyBubbles`).
+  Crops never grow past their cell to take a bubble in: that was tried
+  and retired - a bubble added to the panel it reached into showed twice.
 - **No light lines in the dark reader**: every panel side along a gutter
   loses 1px (`insetFromGutters`), then the near-white lines the gutter
   runs on with beyond its clean core, when the panel's own edge follows

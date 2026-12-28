@@ -27,11 +27,11 @@ import { ReadingDirection } from '../types';
  *    trimmed. Where the margin is only the page's frame around inner
  *    gutters of another color, it only counts as a gutter at the page level
  *    - inside a panel a band of that color is artwork (a night sky).
- * 4. A speech bubble crossing a gutter doesn't block it (findBubbles): the
- *    cell holding most of the bubble takes it in whole, and the rest of the
- *    strip that adds is painted in the gutter color (withBubbles). A
- *    panel's sides along gutters lose a pixel (insetFromGutters) and the
+ * 4. A panel's sides along gutters lose a pixel (insetFromGutters) and the
  *    antialiased blend lines between gutter and frame (trimBlendLines).
+ *    Anything crossing a gutter - a speech bubble, an arm - blocks it: the
+ *    panels on both sides stay one. A part holding only a speech bubble
+ *    (findBubbles) is no panel: the gap beside it is no gutter.
  * 5. The cells are read row by row, the columns of a row in the comic's
  *    reading direction (sortReadingOrder). A row whose gutter is blocked in
  *    one column but cut in the next can't be read in order (a bubble ties
@@ -397,7 +397,7 @@ function gutterColorSets(r: Raster): GutterColors[] {
 // next to a white gutter (~22 and up).
 const GUTTER_TOLERANCE = 16;
 // A clean line may have this share of its pixels off its color (stray
-// noise); a bubble outline crossing a gutter is more.
+// noise); anything drawn across a gutter is more.
 const CLEAN_LINE_NOISE = 0.003;
 const MIN_GUTTER_PX = 2;
 const TITLE_LINE_NOISE = 0.01;
@@ -432,9 +432,8 @@ interface Node {
 }
 
 // Whether a line (a row: y = pos, or a column: x = pos) is clean from
-// `from` to `to` in one of `colors` - with `ignoreBubbles`, not counting
-// speech bubbles, which may cross a gutter (see findGutters).
-function isCleanLine(r: Raster, column: boolean, pos: number, from: number, to: number, colors: RGB[], noise = CLEAN_LINE_NOISE, ignoreBubbles = false): boolean {
+// `from` to `to` in one of `colors`.
+function isCleanLine(r: Raster, column: boolean, pos: number, from: number, to: number, colors: RGB[], noise = CLEAN_LINE_NOISE): boolean {
     const allowed = Math.floor((to - from) * noise);
     // Where gutters meet, frame corners antialias into the line's ends.
     const inFrom = Math.min(from + LINE_END_SLACK_PX, to);
@@ -442,8 +441,7 @@ function isCleanLine(r: Raster, column: boolean, pos: number, from: number, to: 
     for (const color of colors) {
         let off = 0;
         for (let i = inFrom; i < inTo && off <= allowed; i++) {
-            const p = linePixel(r, column, pos, i);
-            if (!(ignoreBubbles && r.bubbleMask[p]) && distanceAt(r, p, color) > GUTTER_TOLERANCE) off++;
+            if (distanceAt(r, linePixel(r, column, pos, i), color) > GUTTER_TOLERANCE) off++;
         }
         if (off <= allowed) return true;
     }
@@ -488,29 +486,13 @@ function trimMargin(r: Raster, box: Box, colors: RGB[]): Box {
 }
 
 // The gutters across a box along one axis: runs of at least `minLength`
-// clean lines, not at its edge - and, where a speech bubble crosses a
-// gutter, runs clean apart from the bubble, at most half under bubbles
-// (bubbleShare), that lie between drawn panel frames (isFramed), with room
-// for a full panel on both sides (CROSSED_MIN_PART_FRACTION - a light strip
-// in the artwork a bubble overlaps, like a door frame, often leaves only a
-// sliver). Either way in a gutter color line by line on average
+// clean lines, not at its edge, in a gutter color line by line on average
 // (onGutterColor).
-const CROSSED_MIN_PART_FRACTION = 0.15;
-
 function findGutters(r: Raster, box: Box, columns: boolean, colors: RGB[], minLength: number, noise = CLEAN_LINE_NOISE): Band[] {
     const from = columns ? box.top : box.left;
     const to = columns ? box.top + box.height : box.left + box.width;
-    const start = columns ? box.left : box.top;
-    const end = columns ? box.left + box.width : box.top + box.height;
-    const minPart = (columns ? r.width : r.height) * CROSSED_MIN_PART_FRACTION;
-    const clean = cleanRuns(r, box, columns, colors, minLength, noise, false);
-    const crossed = cleanRuns(r, box, columns, colors, minLength, noise, true)
-        .filter(b => !clean.some(c => c.from < b.to && c.to > b.from) && bubbleShare(r, b, columns, from, to) <= MAX_BUBBLE_SHARE
-            && isFramed(r, b, columns, from, to, colors)
-            && b.from - start >= minPart && end - b.to >= minPart);
-    return [...clean, ...crossed]
-        .filter(b => onGutterColor(r, b, columns, from, to, colors) && !enclosed(r, b, columns, from, to, colors))
-        .sort((x, y) => x.from - y.from);
+    return cleanRuns(r, box, columns, colors, minLength, noise)
+        .filter(b => onGutterColor(r, b, columns, from, to, colors) && !enclosed(r, b, columns, from, to, colors));
 }
 
 // A gutter runs out into the gutters around it. A band boxed in at both
@@ -558,8 +540,7 @@ function enclosed(r: Raster, band: Band, columns: boolean, from: number, to: num
 // (measuredColor) where the sample is a shade off. A light area in the
 // artwork near the gutter color (a pale door frame beside a white gutter) is
 // off it evenly. At least half the band's lines must be, so an antialiased
-// line at its edge doesn't count against it; speech bubbles crossing it
-// don't count either.
+// line at its edge doesn't count against it.
 function onGutterColor(r: Raster, band: Band, columns: boolean, from: number, to: number, colors: RGB[]): boolean {
     const references = colors.flatMap(c => {
         const key = `${c.r},${c.g},${c.b}`;
@@ -570,9 +551,7 @@ function onGutterColor(r: Raster, band: Band, columns: boolean, from: number, to
     for (let p = band.from; p < band.to; p++) {
         let red = 0, green = 0, blue = 0, count = 0;
         for (let i = from; i < to; i++) {
-            const at = linePixel(r, columns, p, i);
-            if (r.bubbleMask[at]) continue;
-            const c = pixelAt(r, at);
+            const c = pixelAt(r, linePixel(r, columns, p, i));
             red += c.r;
             green += c.g;
             blue += c.b;
@@ -584,7 +563,7 @@ function onGutterColor(r: Raster, band: Band, columns: boolean, from: number, to
     return onColor * 2 >= band.to - band.from;
 }
 
-function cleanRuns(r: Raster, box: Box, columns: boolean, colors: RGB[], minLength: number, noise: number, ignoreBubbles: boolean): Band[] {
+function cleanRuns(r: Raster, box: Box, columns: boolean, colors: RGB[], minLength: number, noise: number): Band[] {
     const start = columns ? box.left : box.top;
     const end = columns ? box.left + box.width : box.top + box.height;
     const from = columns ? box.top : box.left;
@@ -592,7 +571,7 @@ function cleanRuns(r: Raster, box: Box, columns: boolean, colors: RGB[], minLeng
     const bands: Band[] = [];
     let runStart = -1;
     for (let p = start; p <= end; p++) {
-        const isClean = p < end && isCleanLine(r, columns, p, from, to, colors, noise, ignoreBubbles);
+        const isClean = p < end && isCleanLine(r, columns, p, from, to, colors, noise);
         if (isClean && runStart < 0) runStart = p;
         if (!isClean && runStart >= 0) {
             if (p - runStart >= minLength && runStart > start && p < end) bands.push({ from: runStart, to: p });
@@ -602,24 +581,9 @@ function cleanRuns(r: Raster, box: Box, columns: boolean, colors: RGB[], minLeng
     return bands;
 }
 
-// Share of a band's pixels under bubbles. A bubble crosses a gutter over
-// part of its length; a band mostly hidden under bubbles is a gap in the
-// artwork that happens to be clean where it shows.
-const MAX_BUBBLE_SHARE = 0.5;
-
-function bubbleShare(r: Raster, band: Band, columns: boolean, from: number, to: number): number {
-    let masked = 0;
-    for (let p = band.from; p < band.to; p++) {
-        for (let i = from; i < to; i++) if (r.bubbleMask[linePixel(r, columns, p, i)]) masked++;
-    }
-    return masked / Math.max(1, (band.to - band.from) * (to - from));
-}
-
-// A band clean only apart from a bubble crossing it must lie between drawn
-// panel frames: on both sides, within FRAME_SEARCH_PX, a line mostly
-// (FRAME_LINE_FRACTION, outside bubbles) clearly not gutter color. A light
-// panel background a bubble sits on has no such lines, so a bubble never
-// turns it into a gutter.
+// Whether drawn panel frames line a band on both sides: within
+// FRAME_SEARCH_PX, a line mostly (FRAME_LINE_FRACTION) clearly not gutter
+// color.
 const FRAME_SEARCH_PX = 4;
 const FRAME_LINE_FRACTION = 0.6;
 const FRAME_CONTRAST = 120;
@@ -634,20 +598,17 @@ function isFramed(r: Raster, band: Band, columns: boolean, from: number, to: num
     const limit = columns ? r.width : r.height;
     const frameLine = (pos: number) => {
         let dark = 0;
-        let counted = 0;
         for (let i = from; i < to; i++) {
             const p = linePixel(r, columns, pos, i);
-            if (r.bubbleMask[p]) continue;
-            counted++;
             if (colors.every(c => distanceAt(r, p, c) >= FRAME_CONTRAST)) dark++;
         }
-        return counted > 0 && dark >= counted * FRAME_LINE_FRACTION;
+        return to > from && dark >= (to - from) * FRAME_LINE_FRACTION;
     };
     const ends = (pos: number, dir: number) => {
         let red = 0, green = 0, blue = 0, count = 0;
         for (let i = from; i < to; i++) {
             const p = linePixel(r, columns, pos, i);
-            if (r.bubbleMask[p] || colors.some(c => distanceAt(r, p, c) < FRAME_CONTRAST)) continue;
+            if (colors.some(c => distanceAt(r, p, c) < FRAME_CONTRAST)) continue;
             const c = pixelAt(r, p);
             red += c.r;
             green += c.g;
@@ -659,14 +620,10 @@ function isFramed(r: Raster, band: Band, columns: boolean, from: number, to: num
             const next = pos + dir * j;
             if (next < 0 || next >= limit) return false;
             let same = 0;
-            let counted = 0;
             for (let i = from; i < to; i++) {
-                const p = linePixel(r, columns, next, i);
-                if (r.bubbleMask[p]) continue;
-                counted++;
-                if (colorDistance(pixelAt(r, p), frame) <= FRAME_STROKE_TOLERANCE) same++;
+                if (colorDistance(pixelAt(r, linePixel(r, columns, next, i)), frame) <= FRAME_STROKE_TOLERANCE) same++;
             }
-            if (same < counted * FRAME_LINE_FRACTION) return true;
+            if (same < (to - from) * FRAME_LINE_FRACTION) return true;
         }
         return false;
     };
@@ -747,7 +704,7 @@ function partition(r: Raster, box: Box, colors: GutterColors, minSize: { width: 
             const tolerance = gutterNoise(r, gutters[i], columns, box, gutterColors);
             const text = gutterShare(r, before, colors.inside, false, tolerance) >= MOSTLY_GUTTER && gutterShare(r, after, colors.inside, false, tolerance) >= MOSTLY_GUTTER
                 && !isFramed(r, gutters[i], columns, columns ? box.top : box.left, columns ? box.top + box.height : box.left + box.width, gutterColors);
-            if ((text || onlyBubbles(r, before, colors.inside) || onlyBubbles(r, after, colors.inside))) {
+            if (text || onlyBubbles(r, before, colors.inside) || onlyBubbles(r, after, colors.inside)) {
                 gutters.splice(i, 1);
                 i = 0;
             } else {
@@ -773,7 +730,7 @@ function partition(r: Raster, box: Box, colors: GutterColors, minSize: { width: 
 }
 
 // Whether a split into columns cuts a row gutter in one column that is
-// present but blocked in a neighbor - a bubble across it: the panels can't
+// present but blocked in a neighbor - a bubble or other art across it: the panels can't
 // be read row by row, whatever the order.
 function rowsBrokenAcrossColumns(r: Raster, node: Node, colors: RGB[]): boolean {
     const split = node.split;
@@ -954,7 +911,7 @@ function gutterNoise(r: Raster, band: Band, columns: boolean, box: Box, colors: 
     for (let p = inner.from; p < inner.to; p++) {
         for (let i = from; i < to; i++) {
             const at = linePixel(r, columns, p, i);
-            if (!r.bubbleMask[at]) distances.push(Math.min(...colors.map(c => distanceAt(r, at, c))));
+            distances.push(Math.min(...colors.map(c => distanceAt(r, at, c))));
         }
     }
     if (!distances.length) return GUTTER_TOLERANCE;
@@ -1134,7 +1091,7 @@ function onImageEdge(r: Raster, e: Edges, side: Side): boolean {
 }
 
 // ---------------------------------------------------------------------------
-// 4. Speech bubbles across gutters
+// 4. Speech bubbles
 // ---------------------------------------------------------------------------
 
 // A speech bubble is a closed area of light color (its inside) holding
@@ -1142,12 +1099,14 @@ function onImageEdge(r: Raster, e: Edges, side: Side): boolean {
 // most BUBBLE_MAX_LETTER and together at least BUBBLE_MIN_LETTERING of
 // its area, the typical one (the median) at least BUBBLE_MIN_LETTER_PX
 // tall: legible letters, not the specks of a screentone, whose dots on a
-// white ground enclose just as many small islands - at least BUBBLE_MIN_WIDTH_PX x BUBBLE_MIN_HEIGHT_PX, at most
-// BUBBLE_MAX_AREA of the page, and closed - except where the image edge
-// cuts it off (one edge, along part of its side; a gutter or an open
-// background spreads further). Its shape is the inside
-// with its lettering; with its outline (BUBBLE_MARGIN_PX around the shape)
-// it may cross a gutter without blocking it (isCleanLine).
+// white ground enclose just as many small islands - at least
+// BUBBLE_MIN_WIDTH_PX x BUBBLE_MIN_HEIGHT_PX, at most BUBBLE_MAX_AREA of
+// the page, and closed - except where the image edge cuts it off (one
+// edge, along part of its side; a gutter or an open background spreads
+// further). Its shape is the inside with its lettering, its mask that plus
+// BUBBLE_MARGIN_PX of outline. Bubbles only keep a speech box from being
+// cut off its panel as one of its own (onlyBubbles); one crossing a gutter
+// blocks it like any other art.
 const BUBBLE_MIN_LIGHTNESS = 200;
 const BUBBLE_MAX_EDGE_SHARE = 0.75;
 const BUBBLE_TOLERANCE = 36;
@@ -1159,18 +1118,10 @@ const BUBBLE_MIN_LETTERS = 8;
 const BUBBLE_MAX_LETTER = 0.03;
 const BUBBLE_MIN_LETTER_PX = 6;
 const BUBBLE_MARGIN_PX = 6;
-// The outline itself: this close to the shape. Further out in the margin,
-// pixels belong to whatever the bubble overlaps.
-const BUBBLE_OUTLINE_PX = 3;
 
 interface Bubble {
-    // The shape with its margin, as a box and per pixel (box-relative).
+    // The shape with its margin.
     box: Box;
-    outline: Uint8Array;
-    // The shape itself (inside and lettering), box-relative.
-    shape: Uint8Array;
-    // Distance from the shape (0 inside it, 255 beyond the margin).
-    distance: Uint8Array;
 }
 
 function findBubbles(r: Raster): void {
@@ -1283,34 +1234,15 @@ function findBubbles(r: Raster): void {
         const box: Box = { left: Math.max(0, left - m), top: Math.max(0, top - m), width: 0, height: 0 };
         box.width = Math.min(width, right + 1 + m) - box.left;
         box.height = Math.min(height, bottom + 1 + m) - box.top;
-        const shape = new Uint8Array(box.width * box.height);
-        const outline = new Uint8Array(box.width * box.height);
-        const distance = new Uint8Array(box.width * box.height).fill(255);
         for (let y = 0; y < h; y++) {
             for (let x = 0; x < w; x++) {
                 if (outside[y * w + x]) continue;
-                const sx = x + left - box.left;
-                const sy = y + top - box.top;
-                shape[sy * box.width + sx] = 1;
-                for (let dy = -m; dy <= m; dy++) {
-                    for (let dx = -m; dx <= m; dx++) {
-                        const ox = sx + dx;
-                        const oy = sy + dy;
-                        if (ox >= 0 && oy >= 0 && ox < box.width && oy < box.height) {
-                            const at = oy * box.width + ox;
-                            outline[at] = 1;
-                            distance[at] = Math.min(distance[at], Math.max(Math.abs(dx), Math.abs(dy)));
-                        }
-                    }
+                for (let my = Math.max(0, top + y - m); my <= Math.min(height - 1, top + y + m); my++) {
+                    r.bubbleMask.fill(1, my * width + Math.max(0, left + x - m), my * width + Math.min(width - 1, left + x + m) + 1);
                 }
             }
         }
-        for (let y = 0; y < box.height; y++) {
-            for (let x = 0; x < box.width; x++) {
-                if (outline[y * box.width + x]) r.bubbleMask[(box.top + y) * width + box.left + x] = 1;
-            }
-        }
-        r.bubbles.push({ box, outline, shape, distance });
+        r.bubbles.push({ box });
     }
 }
 
@@ -1326,119 +1258,6 @@ function measuredColor(r: Raster, color: RGB): RGB {
     if (!rs.length) return color;
     const median = (v: number[]) => v.sort((a, b) => a - b)[v.length >> 1];
     return { r: median(rs), g: median(gs), b: median(bs) };
-}
-
-// A panel crop. Where it grew to take in a speech bubble crossing its
-// edge, the rest of the added strip is painted (`paint`: per crop pixel,
-// whether to replace it and with which color).
-export interface PanelCrop extends Box {
-    paint?: { mask: Uint8Array; rgb: Uint8Array };
-}
-
-// A bubble whose shape reaches out of the cell holding most of it belongs
-// to that cell, whose crop grows to take in the bubble with its outline - and
-// so does every other cell holding at least SHARED_BUBBLE_FRACTION of it: a
-// bubble shared across a gutter (a tail into each panel) shows whole in
-// both, not cut in one. In
-// the added strip, pixels beyond the outline (BUBBLE_OUTLINE_PX from the
-// shape) are painted in the gutter color; the outline is redrawn between
-// its own color and the gutter color by each pixel's darkness, so no
-// fringe of the neighboring panel's colors stays around the bubble.
-const SHARED_BUBBLE_FRACTION = 0.4;
-
-function withBubbles(r: Raster, fitted: (Box & { cell: Box })[], gutter: RGB): PanelCrop[] {
-    const cells = fitted.map(f => f.cell);
-    const crops: { cell: Box; crop: Box; bubbles: Bubble[] }[] = fitted.map(({ cell, ...crop }) => ({ cell: crop, crop: { ...crop }, bubbles: [] }));
-    const inBox = (b: Box, x: number, y: number) => x >= b.left && x < b.left + b.width && y >= b.top && y < b.top + b.height;
-    for (const bubble of r.bubbles) {
-        const counts = cells.map(() => 0);
-        for (let y = 0; y < bubble.box.height; y++) {
-            for (let x = 0; x < bubble.box.width; x++) {
-                if (!bubble.shape[y * bubble.box.width + x]) continue;
-                const i = cells.findIndex(c => inBox(c, bubble.box.left + x, bubble.box.top + y));
-                if (i >= 0) counts[i]++;
-            }
-        }
-        const most = Math.max(...counts);
-        if (most === 0) continue;
-        const total = bubble.shape.reduce((sum, v) => sum + v, 0);
-        const owners = counts.flatMap((n, i) => n > 0 && (n === most || n >= total * SHARED_BUBBLE_FRACTION) ? [i] : []);
-        for (const owner of owners) {
-            const cell = cells[owner];
-            let outsideOwner = false;
-            for (let y = 0; y < bubble.box.height && !outsideOwner; y++) {
-                for (let x = 0; x < bubble.box.width; x++) {
-                    if (bubble.shape[y * bubble.box.width + x] && !inBox(cell, bubble.box.left + x, bubble.box.top + y)) {
-                        outsideOwner = true;
-                        break;
-                    }
-                }
-            }
-            if (!outsideOwner) continue;
-            const entry = crops[owner];
-            const c = entry.crop;
-            const left = Math.min(c.left, bubble.box.left);
-            const top = Math.min(c.top, bubble.box.top);
-            entry.crop = {
-                left,
-                top,
-                width: Math.max(c.left + c.width, bubble.box.left + bubble.box.width) - left,
-                height: Math.max(c.top + c.height, bubble.box.top + bubble.box.height) - top
-            };
-            entry.bubbles.push(bubble);
-        }
-    }
-
-    const lum = (c: RGB) => 0.299 * c.r + 0.587 * c.g + 0.114 * c.b;
-    const gutterLum = lum(gutter);
-    return crops.map(({ cell, crop, bubbles }) => {
-        if (!bubbles.length) return cell;
-        const mask = new Uint8Array(crop.width * crop.height);
-        const rgb = new Uint8Array(crop.width * crop.height * 3);
-        // The bubbles' outline color: the darkest pixels right around their
-        // shapes.
-        let darkest: RGB = { r: 0, g: 0, b: 0 };
-        let darkestLum = 256;
-        for (const b of bubbles) {
-            for (let i = 0; i < b.outline.length; i++) {
-                if (b.shape[i] || b.distance[i] > BUBBLE_OUTLINE_PX) continue;
-                const c = pixelAt(r, (b.box.top + ((i / b.box.width) | 0)) * r.width + b.box.left + (i % b.box.width));
-                if (lum(c) < darkestLum) { darkestLum = lum(c); darkest = c; }
-            }
-        }
-        for (let y = crop.top; y < crop.top + crop.height; y++) {
-            for (let x = crop.left; x < crop.left + crop.width; x++) {
-                if (inBox(cell, x, y)) continue;
-                const at = (y - crop.top) * crop.width + (x - crop.left);
-                let shape = false;
-                let ring = false;
-                for (const b of bubbles) {
-                    if (!inBox(b.box, x, y)) continue;
-                    const i = (y - b.box.top) * b.box.width + (x - b.box.left);
-                    if (b.shape[i]) shape = true;
-                    else if (b.distance[i] <= BUBBLE_OUTLINE_PX) ring = true;
-                }
-                if (shape) continue;
-                let color = gutter;
-                if (ring) {
-                    // Outline pixels keep their darkness, blended toward the
-                    // gutter color instead of the neighbor's colors.
-                    const l = lum(pixelAt(r, y * r.width + x));
-                    const a = Math.max(0, Math.min(1, (gutterLum - l) / Math.max(1, gutterLum - darkestLum)));
-                    color = {
-                        r: Math.round(a * darkest.r + (1 - a) * gutter.r),
-                        g: Math.round(a * darkest.g + (1 - a) * gutter.g),
-                        b: Math.round(a * darkest.b + (1 - a) * gutter.b)
-                    };
-                }
-                mask[at] = 1;
-                rgb[at * 3] = color.r;
-                rgb[at * 3 + 1] = color.g;
-                rgb[at * 3 + 2] = color.b;
-            }
-        }
-        return { ...crop, paint: { mask, rgb } };
-    });
 }
 
 // ---------------------------------------------------------------------------
@@ -1510,7 +1329,7 @@ export function sortReadingOrder<T extends Box>(boxes: T[], direction: ReadingDi
  * color doesn't divide the page. Takes raw pixels so tests need no image
  * codec.
  */
-export function detectPanelBoxes(data: Buffer, width: number, height: number, channels: number, direction: ReadingDirection = 'ltr'): PanelCrop[] {
+export function detectPanelBoxes(data: Buffer, width: number, height: number, channels: number, direction: ReadingDirection = 'ltr'): Box[] {
     const r: Raster = { data, width, height, channels, bubbles: [], bubbleMask: new Uint8Array(width * height), measured: new Map() };
     findBubbles(r);
     const [margin, ...inner] = gutterColorSets(r);
@@ -1525,10 +1344,8 @@ export function detectPanelBoxes(data: Buffer, width: number, height: number, ch
     }
     if (!best.cells.length) return [];
     const gutter = measuredColor(r, best.colors.inside[0]);
-    // Each crop fitted inside its cell; whether a bubble reaches out is
-    // judged against the cell.
-    const crops = best.cells.map(cell => ({ ...trimBlendLines(r, trimGutterLines(r, insetFromGutters(r, cell), gutter), gutter), cell }));
-    return withBubbles(r, sortReadingOrder(crops, direction), gutter);
+    const crops = best.cells.map(cell => trimBlendLines(r, trimGutterLines(r, insetFromGutters(r, cell), gutter), gutter));
+    return sortReadingOrder(crops, direction);
 }
 
 export interface PanelImage {
@@ -1559,23 +1376,9 @@ export async function splitIntoPanels(imagePath: string, direction: ReadingDirec
 
     const panels: PanelImage[] = [];
     for (let i = 0; i < boxes.length; i++) {
-        const { paint, ...box } = boxes[i];
-        if (!paint) {
-            const outPath = path.join(dir, `${base}_panel${i + 1}${ext}`);
-            await sharp(imagePath).extract(box).toFile(outPath);
-            panels.push({ path: outPath, box });
-            continue;
-        }
-        // Saved losslessly: a JPEG's blocks would ring along the paint.
-        const outPath = path.join(dir, `${base}_panel${i + 1}.png`);
-        const rgb = await sharp(imagePath).extract(box).removeAlpha().raw().toBuffer();
-        for (let p = 0; p < paint.mask.length; p++) {
-            if (!paint.mask[p]) continue;
-            rgb[p * 3] = paint.rgb[p * 3];
-            rgb[p * 3 + 1] = paint.rgb[p * 3 + 1];
-            rgb[p * 3 + 2] = paint.rgb[p * 3 + 2];
-        }
-        await sharp(rgb, { raw: { width: box.width, height: box.height, channels: 3 } }).png().toFile(outPath);
+        const box = boxes[i];
+        const outPath = path.join(dir, `${base}_panel${i + 1}${ext}`);
+        await sharp(imagePath).extract(box).toFile(outPath);
         panels.push({ path: outPath, box });
     }
 

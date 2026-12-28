@@ -235,7 +235,22 @@
 
             if (browseMode) {
                 const link = findRealLink(e.target);
-                if (!link) return;
+                if (!link) {
+                    // Some sites (cad-comic.com's homepage, for one) render
+                    // their nav as <a href="#"> and fill in the target with
+                    // their own scripts, which the preview doesn't run. Say
+                    // so instead of ignoring the tap; plain clicks on text or
+                    // whitespace stay silent.
+                    if (e.target.closest && e.target.closest('a, button')) {
+                        showToast(
+                            "This link only works with the site's own scripts, which the " +
+                            'preview doesn\'t run. Try another link (such as the comic\'s ' +
+                            'title), or start over with the address of one of the comic\'s pages.',
+                            { type: 'error', duration: 8000 }
+                        );
+                    }
+                    return;
+                }
                 iframe.src = `/proxy?url=${encodeURIComponent(link.getAttribute('href'))}`;
                 return;
             }
