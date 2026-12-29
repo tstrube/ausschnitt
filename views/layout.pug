@@ -32,7 +32,8 @@ html(data-bs-theme='dark' data-new-pages=newPagesCount data-new-comics=newComicI
         script(src=asset('/js/pwa.js'))
         script(src=asset('/js/pageLoading.js'))
         block body
-            nav.navbar.navbar-dark.bg-dark.mb-4
+            //- Pinned to the top while the page scrolls - see css/status-bar.css.
+            nav.navbar.navbar-dark.bg-dark.mb-4.sticky-top
                 .container-fluid
                     .d-flex.gap-2.align-items-center
                         a.btn.btn-outline-light.btn-icon(href='/' aria-label='Home' title='Home') 🏠

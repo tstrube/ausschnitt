@@ -1,7 +1,18 @@
+/* Only the panels scroll (the feed, or the paged reader's image), never
+   the page around them: on a phone the page can end up a little taller
+   than the screen (browser bars, rounding), and a swipe past the end of
+   the feed would then carry on into it and slide the top bar out of view.
+   The feed keeps such a swipe to itself too (overscroll-behavior). On
+   html only, which locks the viewport: the body would clip the shell at
+   its own height when a hiding browser bar makes the screen taller. */
 html, body {
     height: 100%;
     margin: 0;
     overscroll-behavior: none;
+}
+
+html {
+    overflow: hidden;
 }
 
 .reader-shell {
@@ -214,6 +225,7 @@ html, body {
     min-height: 0;
     overflow-y: auto;
     overflow-x: hidden;
+    overscroll-behavior: contain;
     display: flex;
     flex-direction: column;
     align-items: center;

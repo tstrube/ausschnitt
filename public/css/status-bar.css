@@ -31,3 +31,14 @@ html,
 body {
     overscroll-behavior: none;
 }
+
+/* The navbar never scrolls out of view: it's pinned to the top
+   (Bootstrap's sticky-top, layout.pug), the page scrolling beneath it.
+   The reader and the selection page don't scroll at all - their bars sit
+   above the one area that does. A jump to a heading on the same page (the
+   manual's contents) stops below the navbar instead of behind it: its
+   height (.5rem padding twice, one regular button of 2.25rem + 2px border)
+   plus the status bar, and a little room. */
+html {
+    scroll-padding-top: calc(3.75rem + 2px + env(safe-area-inset-top, 0px));
+}
