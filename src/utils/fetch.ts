@@ -253,9 +253,11 @@ function pageUrl(href: string, base: string): URL {
  *
  * If more than one strip was published since `fromPage`, storing only the
  * homepage's snapshot would skip the ones in between. So this first walks
- * back from the homepage via the "back" selector until it reaches a stored
- * page (or runs out), crawls those permalinks forward in order through
- * fetchAndStorePage, then appends the homepage snapshot after them.
+ * back from the homepage via the "back" selector to `fromPage`'s strip
+ * (homepageWalk), crawls the permalinks it passed forward in order through
+ * fetchAndStorePage, joining in runs that were already stored, then
+ * appends the homepage snapshot after them - unless the walk ended on
+ * that very strip already stored.
  */
 export async function checkHomepageForNewPage(comic: Comic, fromPage: Page): Promise<Page | null> {
     if (!comic.selector_image) return null;
@@ -276,26 +278,28 @@ export async function checkHomepageForNewPage(comic: Comic, fromPage: Page): Pro
         return null; // same image still showing at home - nothing new yet
     }
 
-    // Stops at a stored page, or after a cap in case the site's "back"
-    // links cycle.
-    const skippedUrls: string[] = [];
-    let walkUrl = comic.url;
-    let walkDocument: Document | null = homeDocument;
-    for (let i = 0; i < 50 && walkDocument; i++) {
-        const backUrl = findBackUrl(comic, walkDocument, walkUrl);
-        if (!backUrl || isComicHomeUrl(backUrl, comic.url) || db.getPageByUrl(comic.id, backUrl)) {
-            break;
-        }
-        skippedUrls.unshift(backUrl);
-        walkUrl = backUrl;
-        walkDocument = await fetchDom(backUrl);
-    }
+    // The first page after `fromPage` once linked - what the reader steps to.
+    const firstNew = (): Page | null => {
+        const next = db.getPage(fromPage.id)?.next_id;
+        return next ? db.getPage(next) : null;
+    };
 
     let cursor = fromPage;
-    for (const url of skippedUrls) {
-        const inserted = await fetchAndStorePage(url, comic, 'next', cursor.id);
-        if (!inserted) break;
-        cursor = inserted;
+    for (const step of await homepageWalk(comic, fromPage, homeDocument)) {
+        if ('url' in step) {
+            const inserted = await fetchAndStorePage(step.url, comic, 'next', cursor.id);
+            // The rest is crawled from there on the next step forward, by
+            // that page's own Next link.
+            if (!inserted) return firstNew();
+            cursor = inserted;
+        } else {
+            db.setPageLinkVerified(cursor.id, step.first.id, 'next');
+            cursor = step.last;
+        }
+    }
+    // The homepage's strip was the end of a stored run already.
+    if (cursor.id !== fromPage.id && isComicHomeUrl(cursor.original_url, comic.url) && cursor.image_hash === latestHash) {
+        return firstNew();
     }
 
     let imagePath: string;
@@ -315,8 +319,73 @@ export async function checkHomepageForNewPage(comic: Comic, fromPage: Page): Pro
     });
 
     db.setPageLinkVerified(cursor.id, newPageId, 'next');
+    return firstNew();
+}
 
-    return db.getPage(newPageId);
+// One step of homepageWalk, oldest first: a permalink to crawl, or a run
+// of stored pages (linked first to last) to join in.
+type WalkStep = { url: string } | { first: Page; last: Page };
+
+// The strips between `fromPage` (a homepage snapshot) and the homepage's
+// own, found by walking back from the homepage via the "back" selector.
+// Ends at a page in `fromPage`'s own run (it and the pages before it), at
+// the permalink of `fromPage`'s own strip (the same image), or after
+// MAX_HOMEPAGE_WALK pages fetched. A stored page from another run - a
+// jump to Latest stored it and the pages read back from there - is joined
+// in with its whole run, and the walk goes on before that run's first
+// page; a run already linked in front of something else ends it, as
+// joining it twice can't be right.
+const MAX_HOMEPAGE_WALK = 50;
+
+async function homepageWalk(comic: Comic, fromPage: Page, homeDocument: Document): Promise<WalkStep[]> {
+    const own = new Set<number>();
+    for (let p: Page | null = fromPage; p && !own.has(p.id); p = p.prev_id ? db.getPage(p.prev_id) : null) own.add(p.id);
+
+    const steps: WalkStep[] = [];
+    let walkUrl = comic.url;
+    let walkDocument = homeDocument;
+    for (let fetched = 0; fetched < MAX_HOMEPAGE_WALK; fetched++) {
+        const backUrl = findBackUrl(comic, walkDocument, walkUrl);
+        if (!backUrl || isComicHomeUrl(backUrl, comic.url)) break;
+        const stored = db.getPageByUrl(comic.id, backUrl);
+        if (stored) {
+            if (own.has(stored.id)) break;
+            const run = new Set<number>([stored.id]);
+            let first = stored;
+            while (first.prev_id && !run.has(first.prev_id)) {
+                const prev = db.getPage(first.prev_id);
+                if (!prev) break;
+                run.add(prev.id);
+                first = prev;
+            }
+            if (first.prev_id) break;
+            let last = stored;
+            while (last.next_id && !run.has(last.next_id)) {
+                const next = db.getPage(last.next_id);
+                if (!next) break;
+                run.add(next.id);
+                last = next;
+            }
+            steps.unshift({ first, last });
+            walkUrl = first.original_url;
+            walkDocument = await fetchDom(walkUrl);
+            continue;
+        }
+        walkUrl = backUrl;
+        walkDocument = await fetchDom(walkUrl);
+        if (fromPage.image_hash && await pageImageHash(comic, walkDocument, walkUrl) === fromPage.image_hash) break;
+        steps.unshift({ url: backUrl });
+    }
+    return steps;
+}
+
+// The hash of the comic image `document` (fetched from `url`) shows, or
+// null if it can't be had.
+async function pageImageHash(comic: Comic, document: Document, url: string): Promise<string | null> {
+    if (!comic.selector_image) return null;
+    const src = matchElementByFingerprint(comic.selector_image, document)?.getAttribute('src');
+    const bytes = src ? await downloadImageBytes(new URL(src, url).href) : null;
+    return bytes ? hashBytes(bytes) : null;
 }
 
 // After an Ignore: once every subscriber ignores the page, its image files

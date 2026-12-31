@@ -20,10 +20,16 @@
   site URL (`comic.url`) can have its newest stored page anchored at that
   URL, which always shows whatever's current. `readerCache.ts`'s
   `stepPage` handles this: when the page's `original_url` is `comic.url`
-  (`fetch.ts`'s `isComicHomeUrl`), it re-fetches the homepage and compares
+  (`fetch.ts`'s `isComicHomeUrl`), it first follows the page's own Next
+  link if that leads elsewhere - a comic added by the address of one of
+  its pages has that fixed page as `comic.url`, and its Next is real.
+  Otherwise it re-fetches the homepage and compares
   its image with the stored `image_hash` (`checkHomepageForNewPage`).
   Before storing a new homepage snapshot it walks back via the "back"
-  selector and crawls any strips published in between. The homepage URL
+  selector and crawls any strips published in between (`homepageWalk`),
+  down to the snapshot's own run or its strip's permalink (same image). A
+  run stored apart - a Latest jump and the pages read back from there - is
+  joined in, not taken for the end of the walk. The homepage URL
   is the one URL that may be stored several times, once per strip it
   showed (different `image_hash`); `image_hash` is NULL where unknown.
 - **Page links**: `pages.next_id`/`prev_id` are only set via
@@ -128,7 +134,12 @@
   has a `push_subscriptions` row and hasn't muted the comic
   (`notify_new_pages`). A check only looks: it resolves "Latest" from the
   newest stored permalink and stores it as `comics.latest_signature` (the
-  URL, or `home:<image src>` for the homepage), reused for 10 minutes so
+  URL, or `home:<image src>` for the homepage). A Latest page that isn't
+  stored must show the comic image: sites that time-gate their newest
+  pages for supporters link Latest to a locked one, so then the signature
+  is the last page reachable by Next links from the newest stored page
+  that still shows the comic (`newestOpenPage`, at most 10 steps a check).
+  The signature is reused for 10 minutes so
   accounts due together share one look at the site. Each (account, comic)
   compares it with its own `notified_signature`: the first check is a
   baseline, a change notifies unless that URL is already stored. Tapping

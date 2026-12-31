@@ -1,6 +1,6 @@
 import webpush from 'web-push';
 import * as db from './db';
-import { Comic } from './types';
+import { Comic, Page } from './types';
 import { getComicImageSrc, isComicHomeUrl, resolveNavUrl } from './utils/fetch';
 import { lastOccurrence, serverTimeZone } from './utils/schedule';
 import { androidAppLink, isAllowedNtfyUrl, parseNtfyUrl, sendNtfy } from './utils/ntfy';
@@ -172,7 +172,31 @@ async function latestSignature(comic: Comic): Promise<{ signature: string; lates
         const src = await getComicImageSrc(comic, latestUrl);
         return src ? { signature: `home:${src}`, latestUrl } : null;
     }
-    return { signature: latestUrl, latestUrl };
+    // A stored page was readable; any other must show the comic. Sites
+    // that time-gate their newest pages (supporters first) link Latest to
+    // one only supporters can see - for everyone else, the newest page is
+    // the last one open to all.
+    if (db.getPageByUrl(comic.id, latestUrl) || await getComicImageSrc(comic, latestUrl)) {
+        return { signature: latestUrl, latestUrl };
+    }
+    const openUrl = await newestOpenPage(comic, recent[0]);
+    return { signature: openUrl, latestUrl: openUrl };
+}
+
+// How far newestOpenPage follows Next links in one check - new pages open
+// a few at a time; any further ones are found by the next check.
+const MAX_OPEN_STEPS = 10;
+
+// The last page in a row of Next links from `from` that shows the comic:
+// where a locked page (no comic image) or the end of the links stops it.
+async function newestOpenPage(comic: Comic, from: Page): Promise<string> {
+    let url = from.original_url;
+    for (let i = 0; i < MAX_OPEN_STEPS; i++) {
+        const next = await resolveNavUrl(comic, 'next', { ...from, original_url: url });
+        if (!next || next === url || isComicHomeUrl(next, comic.url) || !await getComicImageSrc(comic, next)) break;
+        url = next;
+    }
+    return url;
 }
 
 // The comic's "Latest" right now - from a look at its site, or a recent

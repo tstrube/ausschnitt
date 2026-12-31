@@ -139,8 +139,13 @@ export class ReaderCache {
         if (!this.comic || !fromPage) return null;
 
         const url = await resolveNavUrl(this.comic, direction, fromPage);
-        if (!url) return null;
+        return url ? this.loadPageAt(url, direction, fromPage) : null;
+    }
 
+    // The stored page at `url`, crawled and stored first if it isn't yet -
+    // reached from `fromPage` by its `direction` link.
+    private async loadPageAt(url: string, direction: Direction, fromPage: Page): Promise<Page | null> {
+        if (!this.comic) return null;
         let page = db.getPageByUrl(this.comic.id, url);
         if (!page) {
             page = await fetchAndStorePage(url, this.comic, direction, fromPage.id);
@@ -188,11 +193,16 @@ export class ReaderCache {
             return db.getPage(linkedId);
         }
 
-        // With no next_id, a homepage-anchored page can't be asked for its
-        // own "next" link - a moving-target homepage has no "next" relative
-        // to itself. A new strip there is detected by comparing the image
-        // the homepage shows now against what's stored.
+        // With no next_id, a page at the comic's own address is either the
+        // site's front page, which shows whatever's newest and so has no
+        // "next" relative to itself, or - for a comic added by the address
+        // of one of its pages - that page, whose Next link is as real as
+        // any other's. Its Next link is followed when it leads elsewhere;
+        // otherwise a new strip on the front page is detected by comparing
+        // the image it shows now against what's stored.
         if (direction === 'next' && this.comic && isComicHomeUrl(fromPage.original_url, this.comic.url)) {
+            const nextUrl = await resolveNavUrl(this.comic, 'next', fromPage);
+            if (nextUrl && !isComicHomeUrl(nextUrl, this.comic.url)) return this.loadPageAt(nextUrl, 'next', fromPage);
             const newPage = await checkHomepageForNewPage(this.comic, fromPage);
             if (newPage) ReaderCache.evictOverCapIfNeeded();
             return newPage;

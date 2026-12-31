@@ -24,6 +24,7 @@ Teach Ausschnitt the image and navigation elements for a comic once, then it can
 
 - **Sites must work without JavaScript.** Pages are fetched as plain HTML and their scripts never run, so a comic whose image or navigation links are created by JavaScript can't be read.
 - **No bot protection or logins.** Sites behind a challenge page (such as Cloudflare's "checking your browser") or a login wall can't be fetched.
+- **Supporter-only pages wait until they open.** Sites that show their newest pages to paying supporters first are read up to the last page open to everyone, and notifications come when a new one opens.
 - **Panel splitting needs gutters.** Pages are split where the panels are separated by gaps in the page's background color. Pages without such gaps, or with irregular layouts, stay whole - you still read them, just not panel by panel.
 - **Web Push on Android needs Google Play services.** Chrome and Brave deliver Web Push through Google's messaging service (in Brave, also turn on *Use Google services for push messaging*). Without it - for example on GrapheneOS without sandboxed Google Play - use ntfy. In the [Android app](#android-app), Web Push also needs a server reachable from the internet.
 
